@@ -1,7 +1,4 @@
-use crate::{
-    core::decoding::decoder::{span::Span, WasmDecoder},
-    DecodingError,
-};
+use crate::{core::decoding::decoder::WasmDecoder, DecodingError};
 
 #[derive(Debug, Clone)]
 pub struct CustomSection<'wasm> {
@@ -12,7 +9,7 @@ pub struct CustomSection<'wasm> {
 impl<'wasm> CustomSection<'wasm> {
     pub(crate) fn decode(
         wasm: &mut WasmDecoder<'wasm>,
-        section_contents: Span,
+        section_end_index: usize,
     ) -> Result<CustomSection<'wasm>, DecodingError> {
         // customsec ::= section_0(custom)
         // custom ::= name byte*
@@ -20,19 +17,15 @@ impl<'wasm> CustomSection<'wasm> {
         // vec(B) ::= n:u32 (x:B)^n => x^n
         let name = wasm.decode_name()?;
 
-        let section_start = wasm.pc;
-        let section_end = section_contents
-            .from()
-            .checked_add(section_contents.len())
-            .ok_or(DecodingError::SectionSizeMismatch)?;
+        let section_start_index = wasm.pc;
 
         let contents = wasm
             .full_wasm_binary
-            .get(section_start..section_end)
+            .get(section_start_index..section_end_index)
             .ok_or(DecodingError::SectionSizeMismatch)?;
 
-        let section_len = section_end
-            .checked_sub(section_start)
+        let section_len = section_end_index
+            .checked_sub(section_start_index)
             .expect("section start <= section end always");
 
         wasm.skip(section_len)?;

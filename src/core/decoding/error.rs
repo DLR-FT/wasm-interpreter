@@ -45,8 +45,7 @@ pub enum DecodingError {
     I33IsNegative,
     /// A function specifies too many locals, i.e. more than 2^32 - 1
     TooManyLocals,
-    /// A section's contents were successfully decoded, but either too many or not enough bytes of
-    /// the section's bytecode were consumed.
+    /// A section size does not match the length of its contents.
     SectionSizeMismatch,
     /// A section with given type is out of order. All section types have a fixed order in which they must occur.
     SectionOutOfOrder(SectionTy),

@@ -1,8 +1,5 @@
 use crate::{
-    core::{
-        decoding::decoder::{span::Span, WasmDecoder},
-        utils::ToUsizeExt,
-    },
+    core::{decoding::decoder::WasmDecoder, utils::ToUsizeExt},
     DecodingError,
 };
 
@@ -58,34 +55,54 @@ impl SectionTy {
     }
 }
 
-/// Returns `None` if section types do not match or if the end of the bytecode was reached.
-pub fn decode_section_if_ty_matches<'wasm, T, E>(
-    wasm: &mut WasmDecoder<'wasm>,
-    expected_ty: SectionTy,
-    section_consumer: impl FnOnce(&mut WasmDecoder<'wasm>, Span) -> Result<T, E>,
-) -> Result<Option<T>, E>
-where
-    E: From<DecodingError>,
-{
-    let section_ty = match SectionTy::peek(wasm) {
-        Ok(section_ty) => section_ty,
+pub fn maybe_decode_section<'a, 'wasm>(
+    wasm: &'a mut WasmDecoder<'wasm>,
+) -> Result<Option<DecodeSection<'a, 'wasm>>, DecodingError> {
+    // The first byte is special: if it is EOF, there is no next section and we return `None`
+    let ty = match SectionTy::decode(wasm) {
+        Ok(ty) => ty,
         Err(DecodingError::Eof) => return Ok(None),
-        Err(other) => return Err(other.into()),
+        Err(err) => return Err(err),
     };
 
-    if section_ty != expected_ty {
-        return Ok(None);
-    }
-    let _ = SectionTy::decode(wasm).expect("this to be Ok because of the previous peek call");
-
     let size: u32 = wasm.decode_var_u32()?;
-    let contents_span = wasm.make_span(size.into_usize())?;
 
-    let t = section_consumer(wasm, contents_span)?;
+    let section_end_index = wasm
+        .pc
+        .checked_add(size.into_usize())
+        .ok_or(DecodingError::SectionSizeMismatch)?;
 
-    if wasm.pc != contents_span.from() + contents_span.len() {
-        return Err(DecodingError::SectionSizeMismatch.into());
+    Ok(Some(DecodeSection {
+        ty,
+        size,
+        section_end_index,
+        decoder: wasm,
+    }))
+}
+
+pub struct DecodeSection<'a, 'wasm> {
+    ty: SectionTy,
+    size: u32,
+    section_end_index: usize,
+    decoder: &'a mut WasmDecoder<'wasm>,
+}
+
+impl<'a, 'wasm> DecodeSection<'a, 'wasm> {
+    pub fn ty(&self) -> SectionTy {
+        self.ty
     }
 
-    Ok(Some(t))
+    pub fn decode_contents<F, T, E>(mut self, decode_contents: F) -> Result<T, E>
+    where
+        F: FnOnce(&mut WasmDecoder<'wasm>, usize) -> Result<T, E>,
+        E: From<DecodingError>,
+    {
+        let t = decode_contents(&mut self.decoder, self.section_end_index)?;
+
+        if self.decoder.pc != self.section_end_index {
+            return Err(DecodingError::SectionSizeMismatch.into());
+        }
+
+        Ok(t)
+    }
 }

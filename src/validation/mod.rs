@@ -3,13 +3,14 @@ use alloc::{
     collections::btree_set::{self, BTreeSet},
     vec::Vec,
 };
-use core::iter::Map;
+use core::iter::{self, Map};
+use wast::annotation::custom;
 
 use crate::{
     core::{
         decoding::{
             decoder::{span::Span, WasmDecoder},
-            modules::sections::{decode_section_if_ty_matches, SectionTy},
+            modules::sections::{maybe_decode_section, DecodeSection, SectionTy},
         },
         fixed_capacity_vec::FixedCapacityVec,
         sidetable::Sidetable,
@@ -110,16 +111,27 @@ pub fn decode_and_validate<'wasm, T: ValidationConfig>(
         return Err(DecodingError::InvalidBinaryFormatVersion.into());
     };
 
-    let mut custom_sections = Vec::new();
-    read_all_custom_sections(&mut wasm, &mut custom_sections)?;
+    let mut next_section = maybe_decode_section(&mut wasm)?;
 
-    let types = decode_section_if_ty_matches::<_, DecodingError>(&mut wasm, SectionTy::Type, |wasm, _| {
-        let func_types= wasm.decode_vec()?.decode_elements_with(|wasm, _| FuncType::decode(wasm));
+    let mut custom_sections = Vec::new();
+
+    while let Some(next_section) = next_section && next_section.ty() == SectionTy::Custom {
+        let custom_section = next_section.decode_contents(CustomSection::decode)?;
+        custom_sections.push(custom_section);
+        next_section = maybe_decode_section(&mut wasm)?;
+    }
+
+    let types = (next_section.ty() == SectionTy::Type).then(|| next_section.decode_contents(|wasm, _| {
+        let func_types = wasm.decode_vec()?.decode_elements_with(|wasm, _| FuncType::decode(wasm));
         let idx_vec = IdxVec::try_from_iter(func_types).expect("index space creation only fails if there are more than u32::MAX elements, which cannot happen because vector lengths are encoded as a 32-bit integer")?;
         Ok(idx_vec)
-    })?.unwrap_or_default();
+    })).transpose()?.unwrap_or_default();
 
-    read_all_custom_sections(&mut wasm, &mut custom_sections)?;
+    while next_section.ty() == SectionTy::Custom {
+        let custom_section = next_section.decode_contents(CustomSection::decode)?;
+        custom_sections.push(custom_section);
+        next_section = maybe_decode_section(&mut wasm)?;
+    }
 
     let mut num_imported_functions: u32 = 0;
     let mut num_imported_tables: u32 = 0;
@@ -187,6 +199,10 @@ pub fn decode_and_validate<'wasm, T: ValidationConfig>(
         unsafe { imported_tables.assume_trusted_exact_size(num_imported_tables.into_usize()) };
     let imported_memories =
         unsafe { imported_memories.assume_trusted_exact_size(num_imported_memories.into_usize()) };
+    assert_eq!(
+        num_imported_memories.into_usize(),
+        imported_memories.len_trusted()
+    );
     let imported_globals =
         unsafe { imported_globals.assume_trusted_exact_size(num_imported_globals.into_usize()) };
 
@@ -229,8 +245,10 @@ pub fn decode_and_validate<'wasm, T: ValidationConfig>(
         ExtendedIdxVec::try_from_iter(imported_memories.map(Ok), local_memories)
             .map_err(|IdxVecOverflowError| ValidationError::TooManyMemories)
     })?
-    .transpose()?
-    .unwrap_or_default();
+    .unwrap_or_else(|| {
+        ExtendedIdxVec::from_iter(imported_memories, iter::empty())
+            .map_err(|IdxVecOverflowError| ValidationError::TooManyMemories)
+    })?;
 
     // Additional validation check
     if memories.inner().len() > 1 {
@@ -455,6 +473,7 @@ pub fn decode_and_validate<'wasm, T: ValidationConfig>(
 /// Reads the next sections as long as they are custom sections and pushes them
 /// into the `custom_sections` vector.
 fn read_all_custom_sections<'wasm>(
+    next_section: &mut DecodeSection<'_, 'wasm>,
     wasm: &mut WasmDecoder<'wasm>,
     custom_sections: &mut Vec<CustomSection<'wasm>>,
 ) -> Result<(), ValidationError> {

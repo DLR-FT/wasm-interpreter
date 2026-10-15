@@ -3,8 +3,8 @@ use core::{
     convert::Infallible,
     hint::unreachable_unchecked,
     iter::{
-        Cloned, Copied, Enumerate, Fuse, Inspect, Map, Once, OnceWith, Peekable, Repeat, RepeatN,
-        RepeatWith, Rev, Take, Zip,
+        Cloned, Copied, Empty, Enumerate, Fuse, Inspect, Map, Once, OnceWith, Peekable, Repeat,
+        RepeatN, RepeatWith, Rev, Take, Zip,
     },
 };
 
@@ -50,6 +50,7 @@ unsafe impl<A> TrustedExactSizeIterator for Take<Repeat<A>> where Self: Iterator
 unsafe impl<F> TrustedExactSizeIterator for Take<RepeatWith<F>> where Self: Iterator {}
 unsafe impl<T> TrustedExactSizeIterator for Once<T> {}
 unsafe impl<F> TrustedExactSizeIterator for OnceWith<F> where OnceWith<F>: Iterator {}
+unsafe impl<T> TrustedExactSizeIterator for Empty<T> {}
 // TODO: No such thing as `TrustedStep` which core uses. But we do not need a lot of different range
 // types.
 unsafe impl TrustedExactSizeIterator for core::ops::Range<usize> {}
@@ -146,6 +147,7 @@ impl<I: Iterator> Iterator for TrustedExactSizeUnchecked<I> {
     type Item = I::Item;
 
     fn next(&mut self) -> Option<Self::Item> {
+        self.size = self.size.saturating_sub(1);
         self.inner.next()
     }
 
