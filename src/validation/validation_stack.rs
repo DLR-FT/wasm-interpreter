@@ -9,6 +9,69 @@ use crate::{
     },
 };
 
+/// corresponds to `opdtype` <https://webassembly.github.io/spec/core/valid/instructions.html#instructions>
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ValidationStackEntry {
+    Val(ValType),
+    Bottom,
+}
+
+impl ValidationStackEntry {
+    /// corresponds to whether `(self, other)` is a member of "matches" (<=) relation defined in <https://webassembly.github.io/spec/core/valid/instructions.html#instructions>
+    fn unifies_to(&self, other: &ValidationStackEntry) -> bool {
+        match self {
+            ValidationStackEntry::Bottom => true,
+            ValidationStackEntry::Val(_) => self == other,
+        }
+    }
+
+    /// convenience method that returns `Some(other)` if `self.unifies_to(other)` is true and `None` otherwise
+    fn unify(&self, other: &ValidationStackEntry) -> Option<Self> {
+        self.unifies_to(other).then(|| other.clone())
+    }
+}
+
+// TODO hide implementation
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CtrlStackEntry {
+    pub label_info: LabelInfo,
+    pub block_ty: FuncType,
+    pub height: usize,
+    pub unreachable: bool,
+}
+
+impl CtrlStackEntry {
+    pub fn label_types(&self) -> &[ValType] {
+        if matches!(self.label_info, LabelInfo::Loop { .. }) {
+            &self.block_ty.params.valtypes
+        } else {
+            &self.block_ty.returns.valtypes
+        }
+    }
+}
+
+// TODO replace LabelInfo with this
+// TODO hide implementation
+// TODO implementation coupled to Sidetable
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LabelInfo {
+    Block {
+        stps_to_backpatch: Vec<usize>,
+    },
+    Loop {
+        ip: usize,
+        stp: usize,
+    },
+    If {
+        stps_to_backpatch: Vec<usize>,
+        stp: usize,
+    },
+    Func {
+        stps_to_backpatch: Vec<usize>,
+    },
+    Untyped,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct ValidationStack {
     stack: Vec<ValidationStackEntry>,
@@ -144,88 +207,6 @@ impl ValidationStack {
         }
     }
 
-    // private fns to shut the borrow checker up when calling methods with mutable ref to self with immutable ref to self arguments
-    // TODO ugly but I can't come up with anything else better
-    fn assert_val_types_on_top_with_custom_stacks(
-        stack: &mut Vec<ValidationStackEntry>,
-        ctrl_stack: &[CtrlStackEntry],
-        expected_val_types: &[ValType],
-        unify_to_expected_types: bool,
-    ) -> Result<(), ValidationError> {
-        let last_ctrl_stack_entry = ctrl_stack
-            .last()
-            .ok_or(ValidationError::ValidationCtrlStackEmpty)?;
-        let stack_len = stack.len();
-
-        let rev_iterator = expected_val_types.iter().rev().enumerate();
-        for (i, expected_ty) in rev_iterator {
-            if stack_len - last_ctrl_stack_entry.height <= i {
-                if last_ctrl_stack_entry.unreachable {
-                    if unify_to_expected_types {
-                        // Unify(t2*,expected_val_types) := [t2* expected_val_types]
-                        stack.splice(
-                            stack_len - i..stack_len - i,
-                            expected_val_types[..expected_val_types.len() - i]
-                                .iter()
-                                .map(|ty| ValidationStackEntry::Val(*ty)),
-                        );
-                    } else {
-                        stack.splice(
-                            stack_len - i..stack_len - i,
-                            iter::repeat_n(
-                                ValidationStackEntry::Bottom,
-                                expected_val_types.len() - i,
-                            ),
-                        );
-                    }
-                    return Ok(());
-                } else {
-                    return Err(ValidationError::EndInvalidValueStack);
-                }
-            }
-
-            // the above height check ensures this access is valid
-            let actual_ty = &mut stack[stack_len - i - 1];
-
-            match actual_ty {
-                ValidationStackEntry::Val(actual_val_ty) => {
-                    if *actual_val_ty != *expected_ty {
-                        return Err(ValidationError::EndInvalidValueStack);
-                    }
-                }
-                ValidationStackEntry::Bottom => {
-                    // Bottom will always unify to the expected ty
-                    if unify_to_expected_types {
-                        *actual_ty = ValidationStackEntry::Val(*expected_ty);
-                    }
-                }
-            }
-        }
-
-        Ok(())
-    }
-
-    fn assert_val_types_with_custom_stacks(
-        stack: &mut Vec<ValidationStackEntry>,
-        ctrl_stack: &[CtrlStackEntry],
-        expected_val_types: &[ValType],
-        unify_to_expected_types: bool,
-    ) -> Result<(), ValidationError> {
-        ValidationStack::assert_val_types_on_top_with_custom_stacks(
-            stack,
-            ctrl_stack,
-            expected_val_types,
-            unify_to_expected_types,
-        )?;
-        //if we can assert types in the above there is a last ctrl stack entry, this access is valid.
-        let last_ctrl_stack_entry = &ctrl_stack[ctrl_stack.len() - 1];
-        if stack.len() == last_ctrl_stack_entry.height + expected_val_types.len() {
-            Ok(())
-        } else {
-            Err(ValidationError::EndInvalidValueStack)
-        }
-    }
-
     /// Assert that the types retrieved from the type stack by `pop_valtype` unify to `expected_val_types`, and
     /// after this operation the type stack would be the same as the first time the current control block is entered.
     /// This method will unify the types on the stack to the expected valtypes if `unify_to_expected_types` is set.
@@ -241,7 +222,7 @@ impl ValidationStack {
         expected_val_types: &[ValType],
         unify_to_expected_types: bool,
     ) -> Result<(), ValidationError> {
-        ValidationStack::assert_val_types_on_top_with_custom_stacks(
+        assert_val_types_on_top(
             &mut self.stack,
             &self.ctrl_stack,
             expected_val_types,
@@ -263,7 +244,7 @@ impl ValidationStack {
         expected_val_types: &[ValType],
         unify_to_expected_types: bool,
     ) -> Result<(), ValidationError> {
-        ValidationStack::assert_val_types_with_custom_stacks(
+        assert_val_types(
             &mut self.stack,
             &self.ctrl_stack,
             expected_val_types,
@@ -297,7 +278,7 @@ impl ValidationStack {
             })
             .ok_or(ValidationError::InvalidLabelIdx(label_idx))?
             .label_types();
-        ValidationStack::assert_val_types_on_top_with_custom_stacks(
+        assert_val_types_on_top(
             &mut self.stack,
             &self.ctrl_stack,
             label_types,
@@ -349,7 +330,7 @@ impl ValidationStack {
             .block_ty
             .returns
             .valtypes;
-        ValidationStack::assert_val_types_with_custom_stacks(
+        assert_val_types(
             &mut self.stack,
             &self.ctrl_stack,
             return_types,
@@ -393,67 +374,83 @@ impl ValidationStack {
     }
 }
 
-/// corresponds to `opdtype` <https://webassembly.github.io/spec/core/valid/instructions.html#instructions>
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ValidationStackEntry {
-    Val(ValType),
-    Bottom,
-}
+// private fns to shut the borrow checker up when calling methods with mutable ref to self with immutable ref to self arguments
+// TODO ugly but I can't come up with anything else better
+fn assert_val_types_on_top(
+    stack: &mut Vec<ValidationStackEntry>,
+    ctrl_stack: &[CtrlStackEntry],
+    expected_val_types: &[ValType],
+    unify_to_expected_types: bool,
+) -> Result<(), ValidationError> {
+    let last_ctrl_stack_entry = ctrl_stack
+        .last()
+        .ok_or(ValidationError::ValidationCtrlStackEmpty)?;
+    let stack_len = stack.len();
 
-impl ValidationStackEntry {
-    /// corresponds to whether `(self, other)` is a member of "matches" (<=) relation defined in <https://webassembly.github.io/spec/core/valid/instructions.html#instructions>
-    fn unifies_to(&self, other: &ValidationStackEntry) -> bool {
-        match self {
-            ValidationStackEntry::Bottom => true,
-            ValidationStackEntry::Val(_) => self == other,
+    let rev_iterator = expected_val_types.iter().rev().enumerate();
+    for (i, expected_ty) in rev_iterator {
+        if stack_len - last_ctrl_stack_entry.height <= i {
+            if last_ctrl_stack_entry.unreachable {
+                if unify_to_expected_types {
+                    // Unify(t2*,expected_val_types) := [t2* expected_val_types]
+                    stack.splice(
+                        stack_len - i..stack_len - i,
+                        expected_val_types[..expected_val_types.len() - i]
+                            .iter()
+                            .map(|ty| ValidationStackEntry::Val(*ty)),
+                    );
+                } else {
+                    stack.splice(
+                        stack_len - i..stack_len - i,
+                        iter::repeat_n(ValidationStackEntry::Bottom, expected_val_types.len() - i),
+                    );
+                }
+                return Ok(());
+            } else {
+                return Err(ValidationError::EndInvalidValueStack);
+            }
+        }
+
+        // the above height check ensures this access is valid
+        let actual_ty = &mut stack[stack_len - i - 1];
+
+        match actual_ty {
+            ValidationStackEntry::Val(actual_val_ty) => {
+                if *actual_val_ty != *expected_ty {
+                    return Err(ValidationError::EndInvalidValueStack);
+                }
+            }
+            ValidationStackEntry::Bottom => {
+                // Bottom will always unify to the expected ty
+                if unify_to_expected_types {
+                    *actual_ty = ValidationStackEntry::Val(*expected_ty);
+                }
+            }
         }
     }
 
-    /// convenience method that returns `Some(other)` if `self.unifies_to(other)` is true and `None` otherwise
-    fn unify(&self, other: &ValidationStackEntry) -> Option<Self> {
-        self.unifies_to(other).then(|| other.clone())
+    Ok(())
+}
+
+fn assert_val_types(
+    stack: &mut Vec<ValidationStackEntry>,
+    ctrl_stack: &[CtrlStackEntry],
+    expected_val_types: &[ValType],
+    unify_to_expected_types: bool,
+) -> Result<(), ValidationError> {
+    assert_val_types_on_top(
+        stack,
+        ctrl_stack,
+        expected_val_types,
+        unify_to_expected_types,
+    )?;
+    //if we can assert types in the above there is a last ctrl stack entry, this access is valid.
+    let last_ctrl_stack_entry = &ctrl_stack[ctrl_stack.len() - 1];
+    if stack.len() == last_ctrl_stack_entry.height + expected_val_types.len() {
+        Ok(())
+    } else {
+        Err(ValidationError::EndInvalidValueStack)
     }
-}
-
-// TODO hide implementation
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CtrlStackEntry {
-    pub label_info: LabelInfo,
-    pub block_ty: FuncType,
-    pub height: usize,
-    pub unreachable: bool,
-}
-
-impl CtrlStackEntry {
-    pub fn label_types(&self) -> &[ValType] {
-        if matches!(self.label_info, LabelInfo::Loop { .. }) {
-            &self.block_ty.params.valtypes
-        } else {
-            &self.block_ty.returns.valtypes
-        }
-    }
-}
-
-// TODO replace LabelInfo with this
-// TODO hide implementation
-// TODO implementation coupled to Sidetable
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LabelInfo {
-    Block {
-        stps_to_backpatch: Vec<usize>,
-    },
-    Loop {
-        ip: usize,
-        stp: usize,
-    },
-    If {
-        stps_to_backpatch: Vec<usize>,
-        stp: usize,
-    },
-    Func {
-        stps_to_backpatch: Vec<usize>,
-    },
-    Untyped,
 }
 
 #[cfg(test)]
