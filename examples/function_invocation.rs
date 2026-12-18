@@ -49,17 +49,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     // the module. In our case the module does not specify any imports.
     //
     // Also, a fuel amount can be set to limit how much Wasm bytecode can be executed if a start
-    // function exists.
+    // function exists. Similarly, a resumable configuration (see `ResumableConfig`) can be passed
+    // to configure the execution of the start function. We use the default configuration `()`.
     //
     // SAFETY: There are no extern values.
     let instantiation_outcome: InstantiationOutcome =
-        unsafe { store.module_instantiate(&module, vec![], None) }?;
+        unsafe { store.module_instantiate(&module, vec![], None, ()) }?;
 
     let InstantiationOutcome {
         // The address identifying the newly created module instance
         module_addr,
         // Instantiation returns the amount of remaining fuel, which we disabled before.
         maybe_remaining_fuel: _,
+        // The resumable configuration used for the start function is handed back as well. We used
+        // the default configuration `()`.
+        resumable_config: (),
     } = instantiation_outcome;
 
     // `Store::instance_export` is part of the Embedder API (see also: embedder_api.rs)

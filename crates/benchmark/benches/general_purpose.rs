@@ -54,15 +54,16 @@ macro_rules! bench_wasm {
 
             // Our interpreter
             let our_module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
-            struct UserData;
-            impl dlr_wasm_interpreter::Config for UserData {
+            #[derive(Clone)]
+            struct BenchResumableConfig;
+            impl dlr_wasm_interpreter::ResumableConfig for BenchResumableConfig {
                 const MAX_VALUE_STACK_SIZE: usize = $value_stack_size;
                 const MAX_CALL_STACK_SIZE: usize = $call_stack_size;
             }
-            let mut store = Store::new(UserData);
+            let mut store = Store::new(());
             // SAFETY: Only one store is used. Therefore, this must always be
             // the correct one.
-            let module = unsafe { store.module_instantiate(&our_module, Vec::new(), None) }.unwrap().module_addr;
+            let module = unsafe { store.module_instantiate(&our_module, Vec::new(), None, ()) }.unwrap().module_addr;
             // SAFETY: Only one store is used. Therefore, this must always be
             // the correct one.
             let our_fn = unsafe { store.instance_export(module, $entry_function) }
@@ -137,7 +138,7 @@ macro_rules! bench_wasm {
 
                 let bid = BenchmarkId::new("our", n);
                 group.bench_with_input(bid, &n, |b, &s| {
-                    let resumable = unsafe { store.create_resumable(our_fn, vec![dlr_wasm_interpreter::Value::I32(s as u32)], None) }.unwrap().as_wasm().unwrap();
+                    let resumable = unsafe { store.create_resumable(our_fn, vec![dlr_wasm_interpreter::Value::I32(s as u32)], None, BenchResumableConfig) }.unwrap().as_wasm().unwrap();
                     b.iter_batched(|| {
                         resumable.clone()
                     }, |resumable| {

@@ -21,7 +21,7 @@ pub fn i32_multiply() {
 
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -56,7 +56,7 @@ pub fn i64_multiply() {
 
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

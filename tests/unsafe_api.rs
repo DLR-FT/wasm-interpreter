@@ -18,7 +18,7 @@ fn invoke_typed() {
 
     // SAFETY: There are no extern values and therefore none can be invalid in
     // this store.
-    let module = unsafe { store.module_instantiate(&module, Vec::new(), None) }
+    let module = unsafe { store.module_instantiate(&module, Vec::new(), None, ()) }
         .unwrap()
         .module_addr;
 
@@ -43,7 +43,7 @@ fn host_function() {
 
     // SAFETY: The function address just came from the same store and no address
     // type values are used.
-    let run_state = unsafe { store.invoke(consume_i32, vec![Value::I32(20)], None) }.unwrap();
+    let run_state = unsafe { store.invoke(consume_i32, vec![Value::I32(20)], None, ()) }.unwrap();
 
     match run_state {
         RunState::HostCalled { host_call, .. } => {

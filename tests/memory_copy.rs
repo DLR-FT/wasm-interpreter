@@ -35,7 +35,7 @@ fn memory_copy_test_1() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -78,7 +78,7 @@ fn memory_copy_test_2() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -121,7 +121,7 @@ fn memory_copy_test_3() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -171,7 +171,7 @@ fn memory_copy_test_4() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -221,7 +221,7 @@ fn memory_copy_test_5() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -270,7 +270,7 @@ fn memory_copy_test_6() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -358,7 +358,7 @@ fn memory_copy_test_7() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -446,7 +446,7 @@ fn memory_copy_test_8() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -534,7 +534,7 @@ fn memory_copy_test_9() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -623,7 +623,7 @@ fn memory_copy_test_10() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -712,7 +712,7 @@ fn memory_copy_test_11() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -801,7 +801,7 @@ fn memory_copy_test_12() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -890,7 +890,7 @@ fn memory_copy_test_13() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -979,7 +979,7 @@ fn memory_copy_test_14() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -1068,7 +1068,7 @@ fn memory_copy_test_15() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -1157,7 +1157,7 @@ fn memory_copy_test_16() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -1247,7 +1247,7 @@ fn memory_copy_test_17() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

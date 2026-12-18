@@ -21,7 +21,7 @@ pub fn f32_const() {
 
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -58,7 +58,7 @@ pub fn f32_eq() {
 
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -91,7 +91,7 @@ pub fn f32_ne() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -130,7 +130,7 @@ pub fn f32_lt() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -169,7 +169,7 @@ pub fn f32_gt() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -208,7 +208,7 @@ pub fn f32_le() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -247,7 +247,7 @@ pub fn f32_ge() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -294,7 +294,7 @@ pub fn f32_abs() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -359,7 +359,7 @@ pub fn f32_neg() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -424,7 +424,7 @@ pub fn f32_ceil() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -457,7 +457,7 @@ pub fn f32_floor() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -490,7 +490,7 @@ pub fn f32_trunc() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -523,7 +523,7 @@ pub fn f32_nearest() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -561,7 +561,7 @@ pub fn f32_sqrt() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -603,7 +603,7 @@ pub fn f32_add() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -642,7 +642,7 @@ pub fn f32_sub() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -681,7 +681,7 @@ pub fn f32_mul() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -720,7 +720,7 @@ pub fn f32_div() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -761,7 +761,7 @@ pub fn f32_min() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -836,7 +836,7 @@ pub fn f32_max() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -912,7 +912,7 @@ pub fn f32_copysign() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -962,7 +962,7 @@ pub fn f32_convert_i32_s() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -993,7 +993,7 @@ pub fn f32_convert_i32_u() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -1049,7 +1049,7 @@ pub fn f32_convert_i64_s() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -1093,7 +1093,7 @@ pub fn f32_convert_i64_u() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -1131,7 +1131,7 @@ pub fn f32_reinterpret_i32() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

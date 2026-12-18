@@ -70,7 +70,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     //
     // SAFETY: There exists only a single store in this program.
     let utils_module_addr: ModuleAddr =
-        unsafe { linker.module_instantiate(&mut store, &utils_module, None) }
+        unsafe { linker.module_instantiate(&mut store, &utils_module, None, ()) }
             .ok_or("linking failed")??
             .module_addr;
 
@@ -92,7 +92,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     //
     // SAFETY: There exists only a single store in this program.
     let main_module_addr: ModuleAddr =
-        unsafe { linker.module_instantiate(&mut store, &main_module, None) }
+        unsafe { linker.module_instantiate(&mut store, &main_module, None, ()) }
             .ok_or("linking failed")??
             .module_addr;
 

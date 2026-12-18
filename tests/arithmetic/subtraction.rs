@@ -22,7 +22,7 @@ pub fn i64_subtract() {
 
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

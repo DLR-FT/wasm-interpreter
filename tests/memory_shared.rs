@@ -36,7 +36,9 @@ fn memory_basic() {
         let wasm_bytes = wat::parse_str(wat).unwrap();
         let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
         let mut store = Store::new(());
-        store.module_instantiate(&module, Vec::new(), None).unwrap();
+        store
+            .module_instantiate(&module, Vec::new(), None, ())
+            .unwrap();
     });
 }
 
@@ -180,7 +182,7 @@ fn i32_and_i64_loads() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -389,7 +391,7 @@ fn memory_test_exporting_rand_globals_doesnt_change_a_memory_s_semantics() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

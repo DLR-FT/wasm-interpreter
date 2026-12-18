@@ -22,7 +22,7 @@ use crate::{
         },
         runtime_structure::memory_instances::MemInst,
     },
-    Config, Ordering, RuntimeError, Value, F32, F64,
+    Config, Ordering, ResumableConfig, RuntimeError, Value, F32, F64,
 };
 
 // t.load
@@ -1795,7 +1795,7 @@ pub unsafe fn memory_size(
 
 // memory.grow
 #[inline(always)]
-pub unsafe fn memory_grow<T: Config>(
+pub unsafe fn memory_grow<T: Config, R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     // Note: This zero byte is reserved for the multiple memories
@@ -1818,8 +1818,8 @@ pub unsafe fn memory_grow<T: Config>(
         .try_into()
         .unwrap_validated();
     // decrement fuel, but push n back if it fails
-    let cost = T::get_flat_cost(instructions::MEMORY_GROW)
-        + u64::from(n) * T::get_cost_per_element(instructions::MEMORY_GROW);
+    let cost = R::get_flat_cost(instructions::MEMORY_GROW)
+        + u64::from(n) * R::get_cost_per_element(instructions::MEMORY_GROW);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;
@@ -1856,7 +1856,7 @@ pub unsafe fn memory_grow<T: Config>(
 // memory.fill
 // See https://webassembly.github.io/bulk-memory-operations/core/exec/instructions.html#xref-syntax-instructions-syntax-instr-memory-mathsf-memory-fill
 #[inline(always)]
-pub unsafe fn memory_fill<T: Config>(
+pub unsafe fn memory_fill<R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     //  mappings:
@@ -1886,9 +1886,9 @@ pub unsafe fn memory_fill<T: Config>(
         .try_into()
         .unwrap_validated();
     // decrement fuel, but push n back if it fails
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::MEMORY_FILL)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::MEMORY_FILL)
         + u64::from(n)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::MEMORY_FILL);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::MEMORY_FILL);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;
@@ -1934,7 +1934,7 @@ pub unsafe fn memory_fill<T: Config>(
 // memory.copy
 // See https://webassembly.github.io/bulk-memory-operations/core/exec/instructions.html#xref-syntax-instructions-syntax-instr-memory-mathsf-memory-copy
 #[inline(always)]
-pub unsafe fn memory_copy<T: Config>(
+pub unsafe fn memory_copy<R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     //  mappings:
@@ -1964,9 +1964,9 @@ pub unsafe fn memory_copy<T: Config>(
         .try_into()
         .unwrap_validated();
     // decrement fuel, but push n back if it fails
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::MEMORY_COPY)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::MEMORY_COPY)
         + u64::from(n)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::MEMORY_COPY);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::MEMORY_COPY);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;
@@ -2027,7 +2027,7 @@ pub unsafe fn memory_copy<T: Config>(
 // See https://webassembly.github.io/bulk-memory-operations/core/exec/instructions.html#xref-syntax-instructions-syntax-instr-memory-mathsf-memory-init-x
 // Copy a region from a data segment into memory
 #[inline(always)]
-pub unsafe fn memory_init_fn<T: Config>(
+pub unsafe fn memory_init_fn<R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     //  mappings:
@@ -2047,9 +2047,9 @@ pub unsafe fn memory_init_fn<T: Config>(
         .try_into()
         .unwrap_validated();
     // decrement fuel, but push n back if it fails
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::MEMORY_INIT)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::MEMORY_INIT)
         + u64::from(n)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::MEMORY_INIT);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::MEMORY_INIT);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;

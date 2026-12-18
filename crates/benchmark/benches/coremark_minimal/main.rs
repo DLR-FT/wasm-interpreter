@@ -1,6 +1,6 @@
 use dlr_wasm_interpreter::{
-    decode_and_validate, Config, DispatchMechanism, ExternVal, FuncType, NumType, ResultType,
-    RunState, Store, ValType, Value,
+    decode_and_validate, DispatchMechanism, ExternVal, FuncType, NumType, ResultType,
+    ResumableConfig, RunState, Store, ValType, Value,
 };
 use envconfig::Envconfig;
 use std::{str::FromStr, time::UNIX_EPOCH};
@@ -37,7 +37,7 @@ struct EnvConfig {
 fn main() {
     let env_config = EnvConfig::init_from_env().unwrap();
 
-    let score = run(InterpreterConfig);
+    let score = run(InterpreterResumableConfig);
 
     let format = env_config.format.unwrap_or_default();
     match format {
@@ -50,10 +50,10 @@ fn main() {
     }
 }
 
-pub fn run<T: Config>(interpreter_config: T) -> f32 {
+pub fn run<R: ResumableConfig>(resumable_config: R) -> f32 {
     let module = decode_and_validate(COREMARK_MINIMAL_BYTECODE, &mut ()).unwrap();
 
-    let mut store = Store::new(interpreter_config);
+    let mut store = Store::new(());
     let env_clock_ms_function = store.func_alloc(
         FuncType {
             params: ResultType {
@@ -68,7 +68,12 @@ pub fn run<T: Config>(interpreter_config: T) -> f32 {
 
     // SAFETY: This function address was just returned from a function allocation in the same store.
     let module = unsafe {
-        store.module_instantiate(&module, vec![ExternVal::Func(env_clock_ms_function)], None)
+        store.module_instantiate(
+            &module,
+            vec![ExternVal::Func(env_clock_ms_function)],
+            None,
+            (),
+        )
     }
     .unwrap()
     .module_addr;
@@ -80,7 +85,8 @@ pub fn run<T: Config>(interpreter_config: T) -> f32 {
         .unwrap();
 
     // SAFETY: This function address was just returned from the same store.
-    let mut run_state = unsafe { store.invoke(run_function, Vec::new(), None) }.unwrap();
+    let mut run_state =
+        unsafe { store.invoke(run_function, Vec::new(), None, resumable_config) }.unwrap();
     loop {
         match run_state {
             RunState::Finished { values, .. } => {
@@ -116,8 +122,8 @@ fn clock_ms() -> u64 {
     .expect("time after UNIX_EPOCH in milliseconds never really exceeds 2^64")
 }
 
-struct InterpreterConfig;
+struct InterpreterResumableConfig;
 
-impl Config for InterpreterConfig {
+impl ResumableConfig for InterpreterResumableConfig {
     const DISPATCH_MECHANISM: DispatchMechanism = DispatchMechanism::LoopMatch;
 }

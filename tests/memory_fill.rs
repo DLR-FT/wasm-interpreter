@@ -34,7 +34,7 @@ fn memory_fill() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -82,7 +82,7 @@ fn fill_with_fuel() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -97,7 +97,7 @@ fn fill_with_fuel() {
         .as_mem()
         .expect("memory");
 
-    let mut run_state = store.invoke(fill, Vec::new(), Some(1)).unwrap();
+    let mut run_state = store.invoke(fill, Vec::new(), Some(1), ()).unwrap();
     loop {
         match run_state {
             StoredRunState::Finished { .. } => break,

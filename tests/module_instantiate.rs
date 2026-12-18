@@ -16,7 +16,9 @@ fn use_incorrect_number_of_extern_vals() {
     let mut store = Store::new(());
 
     assert_eq!(
-        store.module_instantiate(&module, Vec::new(), None).err(),
+        store
+            .module_instantiate(&module, Vec::new(), None, ())
+            .err(),
         Some(RuntimeError::ExternValsLenMismatch)
     );
 }

@@ -37,7 +37,9 @@ fn table_basic() {
         let wasm_bytes = wat::parse_str(wat).unwrap();
         let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
         let mut store = Store::new(());
-        store.module_instantiate(&module, Vec::new(), None).unwrap();
+        store
+            .module_instantiate(&module, Vec::new(), None, ())
+            .unwrap();
     });
 }
 
@@ -122,7 +124,7 @@ fn table_elem_test() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -166,7 +168,7 @@ fn table_get_set_test() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -248,7 +250,7 @@ fn call_indirect_type_check() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

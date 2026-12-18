@@ -39,7 +39,7 @@
 //!
 //! // Instantiate the module to create a module instance, returning its address
 //! // SAFETY: There are no extern values.
-//! let module_addr = unsafe { store.module_instantiate(&module, vec![], None) }?.module_addr;
+//! let module_addr = unsafe { store.module_instantiate(&module, vec![], None, ()) }?.module_addr;
 //!
 //! // Get the function address of the exported add_one function
 //! // SAFETY: The module address was returned from the same store.
@@ -76,7 +76,7 @@ pub use crate::{
         },
     },
     execution::{
-        config::{stack_memory_bytes_total, Config},
+        config::{stack_memory_bytes_total, Config, ResumableConfig},
         error::{RuntimeError, TrapError},
         instructions::dispatch::DispatchMechanism,
         resumable::*,

@@ -12,7 +12,8 @@ use alloc::{
 };
 
 use dlr_wasm_interpreter::{
-    Config, ExternVal, InstantiationOutcome, Module, ModuleAddr, RuntimeError, Store,
+    Config, ExternVal, InstantiationOutcome, Module, ModuleAddr, ResumableConfig, RuntimeError,
+    Store,
 };
 
 /// A linker used to link a module's imports against extern values previously
@@ -147,12 +148,13 @@ impl Linker {
     ///
     /// It must be guaranteed that this [`Linker`] is only ever used with one
     /// specific [`Store`].
-    pub unsafe fn module_instantiate<'b, T: Config>(
+    pub unsafe fn module_instantiate<'b, T: Config, R: ResumableConfig>(
         &self,
         store: &mut Store<'b, T>,
         module: &Module<'b>,
         maybe_fuel: Option<u64>,
-    ) -> Option<Result<InstantiationOutcome, RuntimeError>> {
+        resumable_config: R,
+    ) -> Option<Result<InstantiationOutcome<R>, RuntimeError>> {
         self.instantiate_pre(module).map(|instantiate_pre|
             // SAFETY: Because all extern values in a single linker can only come
             // from one specific store, the current store must be the same store
@@ -160,7 +162,7 @@ impl Linker {
             // values in `instantiate_pre` must be from the same store that is
             // passed now. Thus, using them as imports for module instantiation is
             // sound.
-            unsafe { store.module_instantiate(module, instantiate_pre, maybe_fuel) })
+            unsafe { store.module_instantiate(module, instantiate_pre, maybe_fuel, resumable_config) })
     }
 }
 

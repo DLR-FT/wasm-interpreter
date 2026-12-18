@@ -109,6 +109,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 ExternVal::Func(host_print_num_addr),
             ],
             None,
+            (),
         )
     }?;
 
@@ -126,7 +127,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Invoke `add_two_nums`.
     // SAFETY: `add_two_nums_addr` originates from this store, as witnessed by
     // `Store::instance_export` call above.
-    let mut run_state: RunState = unsafe { store.invoke(add_two_nums_addr, Vec::new(), None) }?;
+    let mut run_state: RunState = unsafe { store.invoke(add_two_nums_addr, Vec::new(), None, ()) }?;
 
     // Handling host functions are very similar to handling resumables that are out of fuel (see
     // `examples/fuel.rs`). The only difference here is the `run_state` returned by the invocation

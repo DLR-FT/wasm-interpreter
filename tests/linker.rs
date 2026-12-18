@@ -31,7 +31,7 @@ pub fn compile_simple_import() {
 
     // First instantiate the addon module
     let addon = linker
-        .module_instantiate(&mut store, &module_addon, None)
+        .module_instantiate(&mut store, &module_addon, None, ())
         .unwrap()
         .unwrap()
         .module_addr;
@@ -57,7 +57,7 @@ pub fn compile_simple_import() {
 
     // 2. Perform the actual instantiation directly on the `Store`
     let base = store
-        .module_instantiate(&module_base, linked_base_imports, None)
+        .module_instantiate(&module_base, linked_base_imports, None, ())
         .unwrap()
         .module_addr;
 
@@ -81,7 +81,7 @@ fn define_duplicate_extern_value() {
     let mut store = Store::new(());
 
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 

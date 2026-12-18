@@ -17,7 +17,7 @@ use crate::{
         assert_validated::UnwrapValidatedExt,
         instructions::{elem_drop, table_init, InterpreterLoopOutcome, State},
     },
-    Config, Ref, RuntimeError, TrapError, Value,
+    Config, Ref, ResumableConfig, RuntimeError, TrapError, Value,
 };
 
 #[inline(always)]
@@ -116,7 +116,7 @@ pub unsafe fn table_size(
 }
 
 #[inline(always)]
-pub unsafe fn table_grow<T: Config>(
+pub unsafe fn table_grow<T: Config, R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     // SAFETY: Validation guarantees there to be a valid
@@ -143,9 +143,9 @@ pub unsafe fn table_grow<T: Config>(
     let n: u32 = unsafe { state.resumable.stack.pop_value() }
         .try_into()
         .unwrap_validated();
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_GROW)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_GROW)
         + u64::from(n)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_GROW);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_GROW);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;
@@ -181,7 +181,7 @@ pub unsafe fn table_grow<T: Config>(
 }
 
 #[inline(always)]
-pub unsafe fn table_fill<T: Config>(
+pub unsafe fn table_fill<R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     // SAFETY: Validation guarantees there to be a valid
@@ -206,9 +206,9 @@ pub unsafe fn table_fill<T: Config>(
     let len: u32 = unsafe { state.resumable.stack.pop_value() }
         .try_into()
         .unwrap_validated();
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_FILL)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_FILL)
         + u64::from(len)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_FILL);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_FILL);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;
@@ -248,7 +248,7 @@ pub unsafe fn table_fill<T: Config>(
 
 // https://webassembly.github.io/spec/core/exec/instructions.html#xref-syntax-instructions-syntax-instr-table-mathsf-table-copy-x-y
 #[inline(always)]
-pub unsafe fn table_copy<T: Config>(
+pub unsafe fn table_copy<R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     // SAFETY: Validation guarantees there to be a valid
@@ -288,9 +288,9 @@ pub unsafe fn table_copy<T: Config>(
     let n: u32 = unsafe { state.resumable.stack.pop_value() }
         .try_into()
         .unwrap_validated(); // size
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_COPY)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_COPY)
         + u64::from(n)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_COPY);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_COPY);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;
@@ -368,7 +368,7 @@ pub unsafe fn table_copy<T: Config>(
 // in binary format it seems that elemidx is first ???????
 // this is ONLY for passive elements
 #[inline(always)]
-pub unsafe fn table_init_fn<T: Config>(
+pub unsafe fn table_init_fn<R: ResumableConfig>(
     state: State,
 ) -> Result<ControlFlow<InterpreterLoopOutcome>, RuntimeError> {
     // SAFETY: Validation guarantees there to be a valid
@@ -382,9 +382,9 @@ pub unsafe fn table_init_fn<T: Config>(
     let n: u32 = unsafe { state.resumable.stack.pop_value() }
         .try_into()
         .unwrap_validated(); // size
-    let cost = T::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_INIT)
+    let cost = R::get_fc_extension_flat_cost(instructions::fc_extensions::TABLE_INIT)
         + u64::from(n)
-            * T::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_INIT);
+            * R::get_fc_extension_cost_per_element(instructions::fc_extensions::TABLE_INIT);
     if let Some(fuel) = &mut state.resumable.maybe_fuel {
         if *fuel >= cost {
             *fuel -= cost;

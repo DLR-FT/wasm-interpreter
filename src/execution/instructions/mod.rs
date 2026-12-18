@@ -23,6 +23,7 @@ use crate::{
     },
     execution::{
         numerics::representations::LittleEndianBytes,
+        resumable::WasmResumableInner,
         runtime_structure::{
             data_instances::DataInst,
             element_instances::ElemInst,
@@ -34,7 +35,7 @@ use crate::{
         },
     },
     AddrVec, DataAddr, ElemAddr, FuncAddr, MemAddr, ModuleAddr, RuntimeError, TableAddr, TrapError,
-    Value, WasmResumable,
+    Value,
 };
 
 mod control;
@@ -54,7 +55,7 @@ pub enum InterpreterLoopOutcome {
     /// Execution has returned normally, i.e. the end of the bottom-most function on the stack was
     /// reached. The return values for the initially invoked function are on the stack.
     ExecutionReturned,
-    /// Execution was preempted because there was not enough fuel in the [`WasmResumable`] object.
+    /// Execution was preempted because there was not enough fuel in the [`WasmResumable`](crate::WasmResumable) object.
     OutOfFuel {
         /// The amount of fuel required to continue execution at least the next instruction.
         required_fuel: NonZeroU64,
@@ -77,7 +78,7 @@ pub enum InterpreterLoopOutcome {
 /// - The [`WasmDecoder`] must point into Wasm code of the current function as set in
 ///   `resumable.current_func_addr`.
 /// - The [`StoreInner`] must be valid.
-/// - The [`WasmResumable`] must be valid in [`StoreInner`].
+/// - The [`WasmResumableInner`] must be valid in [`StoreInner`].
 /// - All address types contained in this struct must be valid in the [`StoreInner`].
 /// - The current sidetable must be correct for the module of the current module instance.
 /// - The end marker for the current function must point to the end index of the current function in
@@ -85,7 +86,7 @@ pub enum InterpreterLoopOutcome {
 // TODO possibly improve safety requirements
 pub(crate) struct State<'a, 'sidetable, 'wasm> {
     wasm: &'a mut WasmDecoder<'wasm>,
-    resumable: &'a mut WasmResumable,
+    resumable: &'a mut WasmResumableInner,
     current_sidetable: &'a mut &'sidetable Sidetable,
     store_inner: &'a mut StoreInner,
     modules: &'sidetable AddrVec<ModuleAddr, ModuleInst<'wasm>>,

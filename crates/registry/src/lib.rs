@@ -11,7 +11,8 @@ extern crate alloc;
 use alloc::{borrow::ToOwned, boxed::Box, vec::Vec};
 
 use dlr_wasm_interpreter::{
-    Config, FuncAddr, FuncType, HostResumable, ResultType, RuntimeError, ValueTypeMismatchError,
+    Config, FuncAddr, FuncType, HostResumable, ResultType, ResumableConfig, RuntimeError,
+    ValueTypeMismatchError,
 };
 use dlr_wasm_interpreter_checked::{
     Store, Stored, StoredHostCall, StoredInteropValueList, StoredRunState, StoredValue,
@@ -89,7 +90,7 @@ impl<T> Registry<T> {
         func_addr: Stored<FuncAddr>,
         params: Vec<StoredValue>,
     ) -> Result<Vec<StoredValue>, RuntimeError> {
-        let resumable = store.create_resumable(func_addr, params, None)?;
+        let resumable = store.create_resumable(func_addr, params, None, ())?;
         let mut run_state = store.resume(resumable)?;
         loop {
             match run_state {
@@ -129,13 +130,13 @@ impl<T> Registry<T> {
             .map_err(|ValueTypeMismatchError| RuntimeError::FunctionInvocationSignatureMismatch)
     }
 
-    pub fn perform_host_call<C: Config>(
+    pub fn perform_host_call<C: Config, R: ResumableConfig>(
         &mut self,
         user_data: &mut T,
         store: &mut Store<C>,
         host_call: StoredHostCall,
-        host_resumable: Stored<HostResumable>,
-    ) -> Result<StoredRunState, RuntimeError> {
+        host_resumable: Stored<HostResumable<R>>,
+    ) -> Result<StoredRunState<R>, RuntimeError> {
         let host_function = &mut self.host_functions[host_call.hostcode];
         let returns = host_function(user_data, host_call.params);
         store.finish_host_call(host_resumable, returns)

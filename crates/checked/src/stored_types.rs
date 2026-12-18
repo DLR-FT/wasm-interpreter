@@ -17,8 +17,11 @@ pub struct Stored<T> {
     /// # Safety
     ///
     /// It is important that mutable access to the this inner value is not
-    /// exposed to the user directly. Currently, there exists one exception to
-    /// this rule: [`Stored<Resumable<T>>::fuel_mut`].
+    /// exposed to the user directly. Currently, there exist exceptions to
+    /// this rule for parts of resumables that are never interpreted as store
+    /// objects by the interpreter: [`Stored<WasmResumable<R>>::fuel_mut`],
+    /// [`Stored<WasmResumable<R>>::config_mut`] and
+    /// [`Stored<HostResumable<R>>::config_mut`].
     inner: T,
 }
 
@@ -89,9 +92,21 @@ impl<T> Deref for Stored<T> {
 
 // Unfortunately we cannot implement `DerefMut` for `Stored`, because that
 // allows the user to replace the inner T. Therefore, wrap this method manually.
-impl Stored<WasmResumable> {
+impl<R> Stored<WasmResumable<R>> {
     pub fn fuel_mut(&mut self) -> &mut Option<u64> {
         self.inner.fuel_mut()
+    }
+
+    /// Returns a mutable reference to the resumable configuration of this resumable.
+    pub fn config_mut(&mut self) -> &mut R {
+        self.inner.config_mut()
+    }
+}
+
+impl<R> Stored<HostResumable<R>> {
+    /// Returns a mutable reference to the resumable configuration of this resumable.
+    pub fn config_mut(&mut self) -> &mut R {
+        self.inner.config_mut()
     }
 }
 
@@ -205,16 +220,16 @@ impl StoredExternVal {
 }
 
 /// A stored variant of [`Resumable`]
-pub enum StoredResumable {
-    Wasm(Stored<WasmResumable>),
+pub enum StoredResumable<R = ()> {
+    Wasm(Stored<WasmResumable<R>>),
     Host {
         host_call: StoredHostCall,
-        host_resumable: Stored<HostResumable>,
+        host_resumable: Stored<HostResumable<R>>,
     },
 }
 
-impl AbstractStored for StoredResumable {
-    type BareTy = Resumable;
+impl<R> AbstractStored for StoredResumable<R> {
+    type BareTy = Resumable<R>;
 
     unsafe fn from_bare(bare_value: Self::BareTy, id: StoreId) -> Self {
         match bare_value {
@@ -265,9 +280,9 @@ impl AbstractStored for StoredResumable {
     }
 }
 
-impl StoredResumable {
+impl<R> StoredResumable<R> {
     /// A stored variant of [`Resumable::as_wasm`].
-    pub fn as_wasm(self) -> Option<Stored<WasmResumable>> {
+    pub fn as_wasm(self) -> Option<Stored<WasmResumable<R>>> {
         match self {
             StoredResumable::Wasm(wasm_resumable) => Some(wasm_resumable),
             StoredResumable::Host { .. } => None,
@@ -275,7 +290,7 @@ impl StoredResumable {
     }
 
     /// A stored variant of [`Resumable::as_host`]
-    pub fn as_host(self) -> Option<(StoredHostCall, Stored<HostResumable>)> {
+    pub fn as_host(self) -> Option<(StoredHostCall, Stored<HostResumable<R>>)> {
         match self {
             StoredResumable::Wasm(_) => None,
             StoredResumable::Host {
@@ -321,33 +336,36 @@ impl AbstractStored for StoredHostCall {
 }
 
 /// A stored variant of [`RunState`]
-pub enum StoredRunState {
+pub enum StoredRunState<R = ()> {
     Finished {
         values: Vec<StoredValue>,
         maybe_remaining_fuel: Option<u64>,
+        config: R,
     },
     Resumable {
-        resumable: Stored<WasmResumable>,
+        resumable: Stored<WasmResumable<R>>,
         required_fuel: Option<NonZeroU64>,
     },
     HostCalled {
         host_call: StoredHostCall,
-        resumable: Stored<HostResumable>,
+        resumable: Stored<HostResumable<R>>,
     },
 }
 
-impl AbstractStored for StoredRunState {
-    type BareTy = RunState;
+impl<R> AbstractStored for StoredRunState<R> {
+    type BareTy = RunState<R>;
 
     unsafe fn from_bare(bare_value: Self::BareTy, id: StoreId) -> Self {
         match bare_value {
             RunState::Finished {
                 values,
                 maybe_remaining_fuel,
+                config,
             } => Self::Finished {
                 // SAFETY: Upheld by the caller
                 values: unsafe { Vec::from_bare(values, id) },
                 maybe_remaining_fuel,
+                config,
             },
             RunState::Resumable {
                 resumable,
@@ -374,9 +392,11 @@ impl AbstractStored for StoredRunState {
             StoredRunState::Finished {
                 values,
                 maybe_remaining_fuel,
+                config,
             } => RunState::Finished {
                 values: values.into_bare(),
                 maybe_remaining_fuel,
+                config,
             },
             StoredRunState::Resumable {
                 resumable,
@@ -400,9 +420,11 @@ impl AbstractStored for StoredRunState {
             StoredRunState::Finished {
                 values,
                 maybe_remaining_fuel,
+                config,
             } => RunState::Finished {
                 values: values.try_unwrap_into_bare(expected_store_id),
                 maybe_remaining_fuel,
+                config,
             },
             StoredRunState::Resumable {
                 resumable,
@@ -423,19 +445,21 @@ impl AbstractStored for StoredRunState {
 }
 
 /// A stored variant of [`InstantiationOutcome`]
-pub struct StoredInstantiationOutcome {
+pub struct StoredInstantiationOutcome<R = ()> {
     pub module_addr: Stored<ModuleAddr>,
     pub maybe_remaining_fuel: Option<u64>,
+    pub resumable_config: R,
 }
 
-impl AbstractStored for StoredInstantiationOutcome {
-    type BareTy = InstantiationOutcome;
+impl<R> AbstractStored for StoredInstantiationOutcome<R> {
+    type BareTy = InstantiationOutcome<R>;
 
     unsafe fn from_bare(bare_value: Self::BareTy, id: StoreId) -> Self {
         Self {
             // SAFETY: Upheld by the caller
             module_addr: unsafe { Stored::from_bare(bare_value.module_addr, id) },
             maybe_remaining_fuel: bare_value.maybe_remaining_fuel,
+            resumable_config: bare_value.resumable_config,
         }
     }
 
@@ -443,6 +467,7 @@ impl AbstractStored for StoredInstantiationOutcome {
         InstantiationOutcome {
             module_addr: self.module_addr.into_bare(),
             maybe_remaining_fuel: self.maybe_remaining_fuel,
+            resumable_config: self.resumable_config,
         }
     }
 
@@ -450,6 +475,7 @@ impl AbstractStored for StoredInstantiationOutcome {
         InstantiationOutcome {
             module_addr: self.module_addr.try_unwrap_into_bare(expected_store_id),
             maybe_remaining_fuel: self.maybe_remaining_fuel,
+            resumable_config: self.resumable_config,
         }
     }
 }

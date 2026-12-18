@@ -25,6 +25,7 @@ use crate::{
             self, const_interpreter_loop::run_const_span, data_drop, elem_drop, memory_init,
             table_init, InterpreterLoopOutcome,
         },
+        resumable::{HostResumableContinuation, WasmResumableInner},
         runtime_structure::{
             data_instances::DataInst,
             element_instances::ElemInst,
@@ -43,7 +44,7 @@ use crate::{
     },
     AddrVec, Config, DataAddr, ElemAddr, ExternVal, FuncAddr, FuncType, GlobalAddr, GlobalType,
     HostCall, HostResumable, MemAddr, MemType, Module, ModuleAddr, Ordering, Ref, RefType,
-    Resumable, RunState, RuntimeError, TableAddr, TableType, Value, WasmResumable,
+    Resumable, ResumableConfig, RunState, RuntimeError, TableAddr, TableType, Value, WasmResumable,
 };
 
 /// The store represents all global state that can be manipulated by WebAssembly programs. It
@@ -121,18 +122,23 @@ impl<'b, T: Config> Store<'b, T> {
     /// Note that if this returns an `Err(_)`, the store might be left in an ill-defined state. This might cause further
     /// operations to have unexpected results.
     ///
+    /// The given [`ResumableConfig`] `resumable_config` is used for the evaluation of constant
+    /// expressions and for the execution of the module's start function, if there is one. It is
+    /// handed back through [`InstantiationOutcome::resumable_config`].
+    ///
     /// See: WebAssembly Specification 2.0 - 7.1.5 - module_instantiate
     ///
     /// # Safety
     ///
     /// The caller has to guarantee that any address values contained in the
     /// [`ExternVal`]s came from the current [`Store`] object.
-    pub unsafe fn module_instantiate(
+    pub unsafe fn module_instantiate<R: ResumableConfig>(
         &mut self,
         module: &Module<'b>,
         extern_vals: Vec<ExternVal>,
         maybe_fuel: Option<u64>,
-    ) -> Result<InstantiationOutcome, RuntimeError> {
+        resumable_config: R,
+    ) -> Result<InstantiationOutcome<R>, RuntimeError> {
         // instantiation: step 1
         // The module is guaranteed to be valid, because only validation can
         // produce `Module`s.
@@ -230,7 +236,7 @@ impl<'b, T: Config> Store<'b, T> {
                 // 2. The module with this module address was just inserted into
                 //    this store's `AddrVec`.
                 let const_expr_result = unsafe {
-                    run_const_span(
+                    run_const_span::<_, R>(
                         module.wasm,
                         &global.init_expr,
                         module_addr,
@@ -274,7 +280,7 @@ impl<'b, T: Config> Store<'b, T> {
                         // 2. The module with this module address was just inserted into
                         //    this store's `AddrVec`.
                         let const_expr_result = unsafe {
-                            run_const_span(
+                            run_const_span::<_, R>(
                                 module.wasm,
                                 expr,
                                 module_addr,
@@ -482,7 +488,7 @@ impl<'b, T: Config> Store<'b, T> {
                     // Wasm bytecode is from. Therefore, the constant expression
                     // in that span must be validated already.
                     let const_expr_result = unsafe {
-                        run_const_span(
+                        run_const_span::<_, R>(
                             module.wasm,
                             einstr_i,
                             module_addr,
@@ -596,7 +602,7 @@ impl<'b, T: Config> Store<'b, T> {
                     // the Wasm bytecode is from. Therefore, the constant
                     // expression in that span must be validated already.
                     let const_expr_result = unsafe {
-                        run_const_span(
+                        run_const_span::<_, R>(
                             module.wasm,
                             dinstr_i,
                             module_addr,
@@ -653,7 +659,7 @@ impl<'b, T: Config> Store<'b, T> {
         }
 
         // instantiation: step 17
-        let maybe_remaining_fuel = if let Some(func_idx) = module.start {
+        let (maybe_remaining_fuel, resumable_config) = if let Some(func_idx) = module.start {
             // TODO (for now, we are doing hopefully what is equivalent to it)
             // execute
             //   call func_ifx
@@ -671,8 +677,9 @@ impl<'b, T: Config> Store<'b, T> {
             // and is therefore valid in the current store. Furthermore, there
             // are no function arguments and thus also no other address types
             // can be invalid.
-            let create_resumable_outcome =
-                unsafe { self.create_resumable(*func_addr, Vec::new(), maybe_fuel) }?;
+            let create_resumable_outcome = unsafe {
+                self.create_resumable(*func_addr, Vec::new(), maybe_fuel, resumable_config)
+            }?;
 
             let Resumable::Wasm(resumable) = create_resumable_outcome else {
                 todo!("calling host functions from the start function");
@@ -683,20 +690,22 @@ impl<'b, T: Config> Store<'b, T> {
             match unsafe { self.resume_wasm(resumable) }? {
                 RunState::Finished {
                     maybe_remaining_fuel,
+                    config,
                     ..
-                } => maybe_remaining_fuel,
+                } => (maybe_remaining_fuel, config),
                 RunState::Resumable { .. } => return Err(RuntimeError::OutOfFuel),
                 RunState::HostCalled { .. } => {
                     return Err(RuntimeError::UnsupportedHostCallDuringInstantiation);
                 }
             }
         } else {
-            maybe_fuel
+            (maybe_fuel, resumable_config)
         };
 
         Ok(InstantiationOutcome {
             module_addr,
             maybe_remaining_fuel,
+            resumable_config,
         })
     }
 
@@ -781,6 +790,9 @@ impl<'b, T: Config> Store<'b, T> {
         // 2. Post-condition: the returned function type is valid.
     }
 
+    /// Invokes a function. This creates a new resumable with the given [`ResumableConfig`] via
+    /// [`Store::create_resumable`] and immediately resumes it.
+    ///
     /// See: WebAssembly Specification 2.0 - 7.1.7 - func_invoke
     ///
     /// # Safety
@@ -788,16 +800,18 @@ impl<'b, T: Config> Store<'b, T> {
     /// The caller has to guarantee that the given [`FuncAddr`] and any [`FuncAddr`] or
     /// [`ExternAddr`](crate::ExternAddr) values contained in the parameter values came from the
     /// current [`Store`] object.
-    pub unsafe fn invoke(
+    pub unsafe fn invoke<R: ResumableConfig>(
         &mut self,
         func_addr: FuncAddr,
         params: Vec<Value>,
         maybe_fuel: Option<u64>,
-    ) -> Result<RunState, RuntimeError> {
+        resumable_config: R,
+    ) -> Result<RunState<R>, RuntimeError> {
         // SAFETY: The caller ensures that the function address and any function
         // addresses or extern addresses contained in the parameter values are
         // valid in the current store.
-        let resumable = unsafe { self.create_resumable(func_addr, params, maybe_fuel)? };
+        let resumable =
+            unsafe { self.create_resumable(func_addr, params, maybe_fuel, resumable_config)? };
         // SAFETY: The resumable just came from the current store. Therefore, it
         // must be valid in the current store.
         unsafe { self.resume(resumable) }
@@ -1402,17 +1416,22 @@ impl<'b, T: Config> Store<'b, T> {
     /// to, with the arguments `params`. The newly created resumable initially stores `fuel` units of fuel. Returns a
     /// `[ResumableRef]` associated to the newly created resumable on success.
     ///
+    /// The given [`ResumableConfig`] `resumable_config` configures the execution of the new
+    /// resumable. It is stored inside the resumable and handed back once execution has finished
+    /// via [`RunState::Finished`].
+    ///
     /// # Safety
     ///
     /// The caller has to guarantee that the [`FuncAddr`] and any [`FuncAddr`] or
     /// [`ExternAddr`](crate::ExternAddr) values contained in the parameter values came from the
     /// current [`Store`] object.
-    pub unsafe fn create_resumable(
+    pub unsafe fn create_resumable<R: ResumableConfig>(
         &self,
         func_addr: FuncAddr,
         params: Vec<Value>,
         maybe_fuel: Option<u64>,
-    ) -> Result<Resumable, RuntimeError> {
+        resumable_config: R,
+    ) -> Result<Resumable<R>, RuntimeError> {
         // SAFETY: The caller ensures that this function address is valid in the
         // current store.
         let func_inst = unsafe { self.inner.functions.get(func_addr) };
@@ -1438,18 +1457,21 @@ impl<'b, T: Config> Store<'b, T> {
         let resumable = match func_inst {
             FuncInst::WasmFunc(wasm_func_inst) => {
                 // Prepare a new stack with the locals for the entry function
-                let stack = Stack::new::<T>(
+                let stack = Stack::new::<R>(
                     params,
                     &wasm_func_inst.function_type,
                     &wasm_func_inst.locals,
                 )?;
 
                 Resumable::Wasm(WasmResumable {
-                    current_func_addr: func_addr,
-                    stack,
-                    pc: wasm_func_inst.code_expr.from,
-                    stp: wasm_func_inst.stp,
-                    maybe_fuel,
+                    inner: WasmResumableInner {
+                        current_func_addr: func_addr,
+                        stack,
+                        pc: wasm_func_inst.code_expr.from,
+                        stp: wasm_func_inst.stp,
+                        maybe_fuel,
+                    },
+                    config: resumable_config,
                 })
             }
             FuncInst::HostFunc(host_func_inst) => Resumable::Host {
@@ -1459,8 +1481,10 @@ impl<'b, T: Config> Store<'b, T> {
                 },
                 host_resumable: HostResumable {
                     host_func_addr: func_addr,
-                    inner_resumable: None,
-                    maybe_fuel: Some(maybe_fuel),
+                    continuation: HostResumableContinuation::Finish {
+                        maybe_fuel,
+                        config: resumable_config,
+                    },
                 },
             },
         };
@@ -1478,7 +1502,10 @@ impl<'b, T: Config> Store<'b, T> {
     ///
     /// The caller has to guarantee that the [`Resumable`] came from the current
     /// [`Store`] object.
-    pub unsafe fn resume(&mut self, resumable: Resumable) -> Result<RunState, RuntimeError> {
+    pub unsafe fn resume<R: ResumableConfig>(
+        &mut self,
+        resumable: Resumable<R>,
+    ) -> Result<RunState<R>, RuntimeError> {
         match resumable {
             // SAFETY: The caller ensures that this `WasmResumable` came from
             // the current store.
@@ -1501,18 +1528,19 @@ impl<'b, T: Config> Store<'b, T> {
     ///
     /// The caller has to guarantee that the [`Resumable`] came from the current
     /// [`Store`] object.
-    pub unsafe fn resume_wasm(
+    pub unsafe fn resume_wasm<R: ResumableConfig>(
         &mut self,
-        mut resumable: WasmResumable,
-    ) -> Result<RunState, RuntimeError> {
+        mut resumable: WasmResumable<R>,
+    ) -> Result<RunState<R>, RuntimeError> {
         // SAFETY: The caller guarantees that the resumable comes from the current store which
         // itself is also automatically valid.
         let result = unsafe { instructions::dispatch::run(&mut resumable, self) }?;
 
         let run_state = match result {
             InterpreterLoopOutcome::ExecutionReturned => RunState::Finished {
-                values: resumable.stack.into_values(),
-                maybe_remaining_fuel: resumable.maybe_fuel,
+                values: resumable.inner.stack.into_values(),
+                maybe_remaining_fuel: resumable.inner.maybe_fuel,
+                config: resumable.config,
             },
             InterpreterLoopOutcome::OutOfFuel { required_fuel } => RunState::Resumable {
                 resumable,
@@ -1526,8 +1554,7 @@ impl<'b, T: Config> Store<'b, T> {
                 host_call: HostCall { params, hostcode },
                 resumable: HostResumable {
                     host_func_addr: func_addr,
-                    inner_resumable: Some(resumable),
-                    maybe_fuel: None,
+                    continuation: HostResumableContinuation::Wasm(resumable),
                 },
             },
         };
@@ -1541,11 +1568,11 @@ impl<'b, T: Config> Store<'b, T> {
     ///
     /// The caller has to guarantee that the [`HostResumable`] and all
     /// addresses in the return values came from the current [`Store`] object.
-    pub unsafe fn finish_host_call(
+    pub unsafe fn finish_host_call<R: ResumableConfig>(
         &mut self,
-        host_resumable: HostResumable,
+        host_resumable: HostResumable<R>,
         host_call_return_values: Vec<Value>,
-    ) -> Result<RunState, RuntimeError> {
+    ) -> Result<RunState<R>, RuntimeError> {
         // Verify that the return parameters match the host function parameters
         // since we have no validation guarantees for host functions
 
@@ -1566,26 +1593,27 @@ impl<'b, T: Config> Store<'b, T> {
             return Err(RuntimeError::HostFunctionSignatureMismatch);
         }
 
-        if let Some(mut wasm_resumable) = host_resumable.inner_resumable {
-            for return_value in host_call_return_values {
-                wasm_resumable.stack.push_value(return_value)?;
-            }
+        match host_resumable.continuation {
+            HostResumableContinuation::Wasm(mut wasm_resumable) => {
+                for return_value in host_call_return_values {
+                    wasm_resumable.inner.stack.push_value(return_value)?;
+                }
 
-            Ok(RunState::Resumable {
-                resumable: wasm_resumable,
-                required_fuel: None,
-            })
-        } else {
-            Ok(RunState::Finished {
+                Ok(RunState::Resumable {
+                    resumable: wasm_resumable,
+                    required_fuel: None,
+                })
+            }
+            HostResumableContinuation::Finish { maybe_fuel, config } => Ok(RunState::Finished {
                 values: host_call_return_values,
-                maybe_remaining_fuel: host_resumable
-                    .maybe_fuel
-                    .expect("this to be set if the inner WasmResumable is None"),
-            })
+                maybe_remaining_fuel: maybe_fuel,
+                config,
+            }),
         }
     }
 
-    /// Invokes a function without support for fuel or host functions.
+    /// Invokes a function without support for fuel or host functions, using the default
+    /// [`ResumableConfig`] `()`.
     ///
     /// This function wraps [`Store::invoke`].
     ///
@@ -1602,13 +1630,10 @@ impl<'b, T: Config> Store<'b, T> {
         // SAFETY: The caller ensures that the given function address and all
         // address types contained in the parameters are valid in the current
         // store.
-        let run_state = unsafe { self.invoke(function, params, None) }?;
+        let run_state = unsafe { self.invoke(function, params, None, ()) }?;
 
         match run_state {
-            RunState::Finished {
-                values,
-                maybe_remaining_fuel: _,
-            } => Ok(values),
+            RunState::Finished { values, .. } => Ok(values),
             RunState::Resumable { .. } => unreachable!("fuel is disabled"),
             RunState::HostCalled { .. } => Err(RuntimeError::UnexpectedHostCall),
         }
@@ -1694,11 +1719,14 @@ impl<'b, T: Config> Store<'b, T> {
 }
 
 /// Represents a successful, possibly fueled instantiation of a module.
-pub struct InstantiationOutcome {
+pub struct InstantiationOutcome<R = ()> {
     /// contains the store address of the module that has successfully instantiated.
     pub module_addr: ModuleAddr,
     /// contains `Some(remaining_fuel)` if instantiation was fuel-metered and `None` otherwise.
     pub maybe_remaining_fuel: Option<u64>,
+    /// contains the [`ResumableConfig`] that was used during instantiation, e.g. for the execution of the start
+    /// function.
+    pub resumable_config: R,
 }
 
 pub type Hostcode = usize;

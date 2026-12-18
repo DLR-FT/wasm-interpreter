@@ -62,6 +62,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             StoredExternVal::Func(host_putc_addr),
         ],
         None,
+        (),
     )?;
 
     let module_addr: Stored<ModuleAddr> = instantiation_outcome.module_addr;
@@ -71,7 +72,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .as_func()
         .ok_or("lowercase is not a function")?;
 
-    let mut run_state: StoredRunState = store.invoke(lowercase_addr, vec![], None)?;
+    let mut run_state: StoredRunState = store.invoke(lowercase_addr, vec![], None, ())?;
 
     loop {
         match run_state {

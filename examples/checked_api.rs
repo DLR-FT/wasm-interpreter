@@ -34,7 +34,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // No unsafe code here, but we get a *Stored*InstantiationOutcome back.
     let instantiation_outcome: StoredInstantiationOutcome =
-        store.module_instantiate(&module, vec![], None)?;
+        store.module_instantiate(&module, vec![], None, ())?;
 
     // `module_addr` is now of type `Stored<ModuleAddr>`. A `Stored<T>` acts like a T normally
     // would, except that it remembers which store it came from, preventing it to be used with
@@ -42,6 +42,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let StoredInstantiationOutcome {
         module_addr,
         maybe_remaining_fuel: _,
+        resumable_config: (),
     } = instantiation_outcome;
 
     let add_one: StoredExternVal = store.instance_export(module_addr, "add_one")?;

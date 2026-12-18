@@ -9,7 +9,8 @@ use crate::{
         },
     },
     execution::{assert_validated::UnwrapValidatedExt, runtime_structure::value_stack::Stack},
-    unreachable_validated, Config, ModuleAddr, Ref, RefType, RuntimeError, Store, Value, F32, F64,
+    unreachable_validated, Config, ModuleAddr, Ref, RefType, ResumableConfig, RuntimeError, Store,
+    Value, F32, F64,
 };
 
 // TODO update this documentation
@@ -80,7 +81,7 @@ pub(crate) unsafe fn run_const<'wasm, T: Config>(
 ///
 /// 1. the constant expression in bytecode in the given span must be valid
 /// 2. the module address must be valid in the given store
-pub(crate) unsafe fn run_const_span<T: Config>(
+pub(crate) unsafe fn run_const_span<T: Config, R: ResumableConfig>(
     wasm: &[u8],
     span: &Span,
     module: ModuleAddr,
@@ -98,7 +99,7 @@ pub(crate) unsafe fn run_const_span<T: Config>(
             existing_stack
         }
         None => {
-            let new_stack = Stack::new::<T>(Vec::new(), &FuncType::new_empty(), &[])?;
+            let new_stack = Stack::new::<R>(Vec::new(), &FuncType::new_empty(), &[])?;
             maybe_reusable_stack.insert(new_stack)
         }
     };

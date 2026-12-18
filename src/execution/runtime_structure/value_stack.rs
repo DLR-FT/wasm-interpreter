@@ -7,7 +7,7 @@ use crate::{
         utils::ToUsizeExt,
     },
     execution::assert_validated::UnwrapValidatedExt,
-    Config, FuncAddr, FuncType, RuntimeError, ValType, Value,
+    FuncAddr, FuncType, ResumableConfig, RuntimeError, ValType, Value,
 };
 
 /// The stack at runtime containing
@@ -28,14 +28,14 @@ pub(crate) struct Stack {
 }
 
 impl Stack {
-    pub fn new<T: Config>(
+    pub fn new<R: ResumableConfig>(
         params_to_base_call_frame: Vec<Value>,
         base_call_frame_func_ty: &FuncType,
         base_call_frame_remaining_locals: &[ValType],
     ) -> Result<Self, RuntimeError> {
         let mut stack = Self {
-            values: FixedCapacityVec::with_capacity(T::MAX_VALUE_STACK_SIZE),
-            frames: FixedCapacityVec::with_capacity(T::MAX_CALL_STACK_SIZE),
+            values: FixedCapacityVec::with_capacity(R::MAX_VALUE_STACK_SIZE),
+            frames: FixedCapacityVec::with_capacity(R::MAX_CALL_STACK_SIZE),
         };
 
         stack.initialize_bottom_most_frame(

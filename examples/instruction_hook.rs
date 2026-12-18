@@ -7,11 +7,15 @@
 //! In this example, we setup an instruction hook that counts how many times every instruction is
 //! executed. In the end a full summary is printed as well.
 //!
+//! Instruction hooks are configured per resumable through a [`ResumableConfig`]. The resumable
+//! configuration value is passed in when invoking a function and handed back once execution has
+//! finished.
+//!
 //! Note, that this type of instruction hook may come with a severe performance penalty.
 use std::{collections::HashMap, error::Error, fmt};
 
 use dlr_wasm_interpreter::{
-    decode_and_validate, Config, FuncAddr, Module, ModuleAddr, Store, Value,
+    decode_and_validate, FuncAddr, Module, ModuleAddr, ResumableConfig, RunState, Store, Value,
 };
 
 // This is the same Wasm code as in the fuel example
@@ -55,20 +59,40 @@ fn main() -> Result<(), Box<dyn Error>> {
     let wasm_bytecode: Vec<u8> = wat::parse_str(WAT_CODE)?;
     let module: Module = decode_and_validate(&wasm_bytecode, &mut ())?;
 
-    let mut store: Store<MyHookConfig> = Store::new(MyHookConfig::default());
+    let mut store: Store<()> = Store::new(());
 
     // SAFETY: There are no extern values.
     let module_addr: ModuleAddr =
-        unsafe { store.module_instantiate(&module, vec![], None) }?.module_addr;
+        unsafe { store.module_instantiate(&module, vec![], None, ()) }?.module_addr;
 
     // SAFETY: The module address was just returned from module instantiation in the same store.
     let fibonacci: FuncAddr = unsafe { store.instance_export(module_addr, "fibonacci") }?
         .as_func()
         .ok_or("fibonacci is not a function")?;
 
+    // Invoke the function with our custom resumable configuration, which contains the instruction
+    // hook. Fuel is disabled.
+    //
     // SAFETY: The function address was just returned from the same store. Also, no addresses are
     // passed as parameters.
-    let return_values: Vec<Value> = unsafe { store.invoke_simple(fibonacci, vec![Value::I32(3)]) }?;
+    let run_state = unsafe {
+        store.invoke(
+            fibonacci,
+            vec![Value::I32(3)],
+            None,
+            MyHookConfig::default(),
+        )
+    }?;
+
+    // Once execution has finished, the resumable configuration is handed back to us.
+    let RunState::Finished {
+        values: return_values,
+        maybe_remaining_fuel: _,
+        config: hook_config,
+    } = run_state
+    else {
+        return Err("expected execution to finish, because fuel is disabled and there are no host functions".into());
+    };
 
     let [Value::I32(nth_fibonacci)] = *return_values else {
         return Err("expected one i32 as a return value".into());
@@ -78,8 +102,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("fib(3)={nth_fibonacci}");
     println!();
 
-    // We can still access our user data
-    println!("{}", store.user_data);
+    // We can still access the state of our instruction hook
+    println!("{hook_config}");
 
     Ok(())
 }
@@ -102,7 +126,7 @@ impl fmt::Display for MyHookConfig {
     }
 }
 
-impl Config for MyHookConfig {
+impl ResumableConfig for MyHookConfig {
     fn instruction_hook(&mut self, bytecode: &[u8], pc: usize) {
         let instruction_byte: u8 = bytecode[pc];
 

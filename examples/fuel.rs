@@ -10,15 +10,15 @@
 //! object with [`FUEL_PER_CYCLE`] fuel and continue execution. This is repeated until the [`N`]-th
 //! fibonacci number is calculated and returned.
 //!
-//! Additionally, a custom configuration struct [`SlowExecutionConfig`] is defined and passed into
-//! the store upon its creation. This defines an instruction hook, which sleeps a set duration
-//! [`SLEEP_DURATION_PER_INSTRUCTION`] before every instruction.
+//! Additionally, a custom resumable configuration struct [`SlowExecutionConfig`] is defined and
+//! passed into the function invocation. This defines an instruction hook, which sleeps a set
+//! duration [`SLEEP_DURATION_PER_INSTRUCTION`] before every instruction.
 
 use std::{error::Error, time::Duration};
 
 use dlr_wasm_interpreter::{
-    decode_and_validate, Config, FuncAddr, InstantiationOutcome, MemAddr, Module, RunState, Store,
-    Value,
+    decode_and_validate, FuncAddr, InstantiationOutcome, MemAddr, Module, ResumableConfig,
+    RunState, Store, Value,
 };
 
 const WAT_CODE: &str = r#"
@@ -69,15 +69,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     let wasm_bytecode: Vec<u8> = wat::parse_str(WAT_CODE)?;
     let module: Module = decode_and_validate(&wasm_bytecode, &mut ())?;
 
-    let mut store: Store<SlowExecutionConfig> = Store::new(SlowExecutionConfig);
+    let mut store: Store<()> = Store::new(());
 
     // SAFETY: There are no extern values.
     let instantiation_outcome: InstantiationOutcome =
-        unsafe { store.module_instantiate(&module, vec![], None) }?;
+        unsafe { store.module_instantiate(&module, vec![], None, ()) }?;
 
     let InstantiationOutcome {
         module_addr,
         maybe_remaining_fuel: _,
+        resumable_config: (),
     } = instantiation_outcome;
 
     // SAFETY: The module address was just returned from module instantiation in the same store.
@@ -96,19 +97,29 @@ fn main() -> Result<(), Box<dyn Error>> {
     // have to use `Store::invoke` which supports fuel and host functions (in contrast to the
     // simpler variant `Store::invoke_simple`).
     //
-    // Its parameters are the same, except that we can now pass fuel into it. Also it returns a
-    // `RunState` which depends on why execution stopped. In our case, execution can either finish
-    // (`RunState::Finished`) or be stopped when fuel is empty (`RunState::Resumable`).
+    // Its parameters are the same, except that we can now pass fuel and a resumable configuration
+    // into it. Here, the resumable configuration `SlowExecutionConfig` defines an instruction hook.
+    // Also it returns a `RunState` which depends on why execution stopped. In our case, execution
+    // can either finish (`RunState::Finished`) or be stopped when fuel is empty
+    // (`RunState::Resumable`).
     //
     // SAFETY: The function address was just returned from the same store. Also, no addresses are
     // passed as parameters.
-    let mut run_state = unsafe { store.invoke(fibonacci, parameters, Some(FUEL_PER_CYCLE)) }?;
+    let mut run_state = unsafe {
+        store.invoke(
+            fibonacci,
+            parameters,
+            Some(FUEL_PER_CYCLE),
+            SlowExecutionConfig,
+        )
+    }?;
 
     let return_values: Vec<Value> = loop {
         match run_state {
             RunState::Finished {
                 values,
                 maybe_remaining_fuel,
+                config: SlowExecutionConfig,
             } => {
                 println!(
                     "Execution finished with {} fuel remaining",
@@ -152,7 +163,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 pub struct SlowExecutionConfig;
 
-impl Config for SlowExecutionConfig {
+impl ResumableConfig for SlowExecutionConfig {
     fn instruction_hook(&mut self, _bytecode: &[u8], _pc: usize) {
         std::thread::sleep(SLEEP_DURATION_PER_INSTRUCTION);
     }

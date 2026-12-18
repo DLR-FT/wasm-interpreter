@@ -11,7 +11,7 @@ use crate::{
         },
         runtime_structure::function_instances::FuncInst,
     },
-    Config, RuntimeError, Store, WasmResumable,
+    Config, ResumableConfig, RuntimeError, Store, WasmResumable,
 };
 
 /// Interprets Wasm bytecode using a loop-match construct.
@@ -27,10 +27,15 @@ use crate::{
 ///
 /// The given resumable must be valid in the given store and the store itself must be valid.
 #[inline(never)]
-pub unsafe fn run<T: Config>(
-    resumable: &mut WasmResumable,
+pub unsafe fn run<T: Config, R: ResumableConfig>(
+    resumable: &mut WasmResumable<R>,
     store: &mut Store<T>,
 ) -> Result<InterpreterLoopOutcome, RuntimeError> {
+    let WasmResumable {
+        inner: resumable,
+        config,
+    } = resumable;
+
     let current_func_addr = resumable.current_func_addr;
     let pc = resumable.pc;
     // SAFETY: The caller ensures that the resumable and thus also its function
@@ -63,7 +68,7 @@ pub unsafe fn run<T: Config>(
 
     let outcome = loop {
         // call the instruction hook
-        store.user_data.instruction_hook(wasm_bytecode, wasm.pc);
+        config.instruction_hook(wasm_bytecode, wasm.pc);
 
         prev_pc = wasm.pc;
 
@@ -90,7 +95,7 @@ pub unsafe fn run<T: Config>(
                                     if $fuel_check {
                                         let opcode: u32 = $opcode;
                                         if let ControlFlow::Break(outcome) = decrement_fuel(
-                                            T::get_fc_extension_flat_cost(opcode),
+                                            R::get_fc_extension_flat_cost(opcode),
                                             &mut state.resumable.maybe_fuel,
                                         ) {
                                             break outcome;
@@ -133,7 +138,7 @@ pub unsafe fn run<T: Config>(
                                     if $fuel_check {
                                         let opcode: u32 = $opcode;
                                         if let ControlFlow::Break(outcome) = decrement_fuel(
-                                            T::get_fd_extension_flat_cost(opcode),
+                                            R::get_fd_extension_flat_cost(opcode),
                                             &mut state.resumable.maybe_fuel,
                                         ) {
                                             break outcome;
@@ -175,7 +180,7 @@ pub unsafe fn run<T: Config>(
                                     if $fuel_check {
                                         let opcode: u8 = $opcode;
                                         if let ControlFlow::Break(outcome) = decrement_fuel(
-                                            T::get_flat_cost(opcode),
+                                            R::get_flat_cost(opcode),
                                             &mut state.resumable.maybe_fuel,
                                         ) {
                                             break outcome;

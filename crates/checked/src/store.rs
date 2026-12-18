@@ -1,7 +1,8 @@
 use alloc::{sync::Arc, vec::Vec};
 use dlr_wasm_interpreter::{
     Config, FuncAddr, FuncType, GlobalAddr, GlobalType, HostResumable, Hostcode, MemAddr, MemType,
-    Module, ModuleAddr, RuntimeError, SharedLinearMemory, TableAddr, TableType, WasmResumable,
+    Module, ModuleAddr, ResumableConfig, RuntimeError, SharedLinearMemory, TableAddr, TableType,
+    WasmResumable,
 };
 
 use crate::{
@@ -52,12 +53,13 @@ impl<'b, T: Config> Store<'b, T> {
 
     /// This is a safe variant of
     /// [`Store::module_instantiate`](dlr_wasm_interpreter::Store::module_instantiate).
-    pub fn module_instantiate(
+    pub fn module_instantiate<R: ResumableConfig>(
         &mut self,
         module: &Module<'b>,
         extern_vals: Vec<StoredExternVal>,
         maybe_fuel: Option<u64>,
-    ) -> Result<StoredInstantiationOutcome, RuntimeError> {
+        resumable_config: R,
+    ) -> Result<StoredInstantiationOutcome<R>, RuntimeError> {
         // 1. try unwrap
         let extern_vals = extern_vals.try_unwrap_into_bare(self.id);
         // 2. call
@@ -65,7 +67,7 @@ impl<'b, T: Config> Store<'b, T> {
         // current store through their store ids.
         let instantiation_outcome = unsafe {
             self.inner
-                .module_instantiate(module, extern_vals, maybe_fuel)
+                .module_instantiate(module, extern_vals, maybe_fuel, resumable_config)
         }?;
         // 3. rewrap
         // SAFETY: The `InstantiationOutcome` just came from the current store.
@@ -124,19 +126,23 @@ impl<'b, T: Config> Store<'b, T> {
     }
 
     /// This is a safe variant of [`Store::invoke`](dlr_wasm_interpreter::Store::invoke).
-    pub fn invoke(
+    pub fn invoke<R: ResumableConfig>(
         &mut self,
         func_addr: Stored<FuncAddr>,
         params: Vec<StoredValue>,
         maybe_fuel: Option<u64>,
-    ) -> Result<StoredRunState, RuntimeError> {
+        resumable_config: R,
+    ) -> Result<StoredRunState<R>, RuntimeError> {
         // 1. try unwrap
         let func_addr = func_addr.try_unwrap_into_bare(self.id);
         let params = params.try_unwrap_into_bare(self.id);
         // 2. call
         // SAFETY: It was just checked that the `FuncAddr` and any addresses in
         // the parameters came from the current store through their store ids.
-        let run_state = unsafe { self.inner.invoke(func_addr, params, maybe_fuel) }?;
+        let run_state = unsafe {
+            self.inner
+                .invoke(func_addr, params, maybe_fuel, resumable_config)
+        }?;
         // 3. rewrap
         // SAFETY: The `RunState` just came from the current store.
         let stored_run_state = unsafe { StoredRunState::from_bare(run_state, self.id) };
@@ -412,12 +418,13 @@ impl<'b, T: Config> Store<'b, T> {
 
     /// This is a safe variant of
     /// [`Store::create_resumable`](dlr_wasm_interpreter::Store::create_resumable).
-    pub fn create_resumable(
+    pub fn create_resumable<R: ResumableConfig>(
         &self,
         func_addr: Stored<FuncAddr>,
         params: Vec<StoredValue>,
         maybe_fuel: Option<u64>,
-    ) -> Result<StoredResumable, RuntimeError> {
+        resumable_config: R,
+    ) -> Result<StoredResumable<R>, RuntimeError> {
         // 1. try unwrap
         let func_addr = func_addr.try_unwrap_into_bare(self.id);
         let params = params.try_unwrap_into_bare(self.id);
@@ -425,7 +432,10 @@ impl<'b, T: Config> Store<'b, T> {
         // SAFETY: It was just checked that the `FuncAddr` any any addresses
         // contained in the parameters came from the current store through their
         // store ids.
-        let resumable = unsafe { self.inner.create_resumable(func_addr, params, maybe_fuel) }?;
+        let resumable = unsafe {
+            self.inner
+                .create_resumable(func_addr, params, maybe_fuel, resumable_config)
+        }?;
         // 3. rewrap
         // SAFETY: The `Resumable` just came from the current store.
         let stored_resumable = unsafe { StoredResumable::from_bare(resumable, self.id) };
@@ -434,7 +444,10 @@ impl<'b, T: Config> Store<'b, T> {
     }
 
     /// This is a safe variant of [`Store::resume`](dlr_wasm_interpreter::Store::resume).
-    pub fn resume(&mut self, resumable: StoredResumable) -> Result<StoredRunState, RuntimeError> {
+    pub fn resume<R: ResumableConfig>(
+        &mut self,
+        resumable: StoredResumable<R>,
+    ) -> Result<StoredRunState<R>, RuntimeError> {
         // 1. try unwrap
         let resumable = resumable.try_unwrap_into_bare(self.id);
         // 2. call
@@ -449,10 +462,10 @@ impl<'b, T: Config> Store<'b, T> {
     }
 
     /// This is a safe variant of [`Store::resume_wasm`](dlr_wasm_interpreter::Store::resume_wasm).
-    pub fn resume_wasm(
+    pub fn resume_wasm<R: ResumableConfig>(
         &mut self,
-        resumable: Stored<WasmResumable>,
-    ) -> Result<StoredRunState, RuntimeError> {
+        resumable: Stored<WasmResumable<R>>,
+    ) -> Result<StoredRunState<R>, RuntimeError> {
         // 1. try unwrap
         let resumable = resumable.try_unwrap_into_bare(self.id);
         // 2. call
@@ -467,11 +480,11 @@ impl<'b, T: Config> Store<'b, T> {
     }
 
     /// This is a safe variant of [`dlr_wasm_interpreter::Store::finish_host_call`].
-    pub fn finish_host_call(
+    pub fn finish_host_call<R: ResumableConfig>(
         &mut self,
-        host_resumable: Stored<HostResumable>,
+        host_resumable: Stored<HostResumable<R>>,
         host_call_return_values: Vec<StoredValue>,
-    ) -> Result<StoredRunState, RuntimeError> {
+    ) -> Result<StoredRunState<R>, RuntimeError> {
         // 1. try unwrap
         let host_resumable = host_resumable.try_unwrap_into_bare(self.id);
         let host_call_return_values = host_call_return_values.try_unwrap_into_bare(self.id);

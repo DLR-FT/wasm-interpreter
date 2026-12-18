@@ -85,7 +85,7 @@ pub fn compile_simple_import() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module_env = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -94,7 +94,7 @@ pub fn compile_simple_import() {
     let wasm_bytes = wat::parse_str(SIMPLE_IMPORT_BASE).unwrap();
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let _module_base = store
-        .module_instantiate(&module, vec![get_one], None)
+        .module_instantiate(&module, vec![get_one], None, ())
         .expect("Successful instantiation");
 
     // assert_eq!((), instance.invoke_typed_named("print_three", ()).unwrap());
@@ -108,7 +108,7 @@ pub fn run_simple_import() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module_env = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -117,7 +117,7 @@ pub fn run_simple_import() {
     let wasm_bytes = wat::parse_str(SIMPLE_IMPORT_BASE).unwrap();
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let module_base = store
-        .module_instantiate(&module, vec![get_one], None)
+        .module_instantiate(&module, vec![get_one], None, ())
         .unwrap()
         .module_addr;
 
@@ -144,7 +144,7 @@ pub fn run_call_indirect() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module_env = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -153,7 +153,7 @@ pub fn run_call_indirect() {
     let wasm_bytes = wat::parse_str(CALL_INDIRECT_BASE).unwrap();
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let module_base = store
-        .module_instantiate(&module, vec![get_one], None)
+        .module_instantiate(&module, vec![get_one], None, ())
         .expect("Successful instantiation")
         .module_addr;
 
@@ -176,7 +176,7 @@ pub fn run_call_indirect() {
 //     let wasm_bytes = wat::parse_str(SIMPLE_IMPORT_BASE).unwrap();
 //     let module = validate(&wasm_bytes, ()).expect("validation failed");
 //     instance
-//         .store.module_instantiate( &module, Vec::new(), None)
+//         .store.module_instantiate( &module, Vec::new(), None, ())
 //         .expect("Successful instantiation");
 
 //     // let run = instance.get_function_by_name("base", "get_three").unwrap();

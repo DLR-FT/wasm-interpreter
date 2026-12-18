@@ -73,7 +73,7 @@ fn validate_instantiate<'a, 'b: 'a>(
         .map_err(WastError::Panic)??;
 
     let module = catch_unwind_and_suppress_panic_handler(AssertUnwindSafe(|| {
-        linker.module_instantiate(store, &module, None)
+        linker.module_instantiate(store, &module, None, ())
     }))
     .map_err(WastError::Panic)?
     .ok_or_else(|| WastError::FailedToLink)??

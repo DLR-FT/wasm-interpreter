@@ -14,7 +14,7 @@ fn out_of_fuel() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
     let func_addr = store
@@ -23,7 +23,7 @@ fn out_of_fuel() {
         .as_func()
         .unwrap();
     let resumable = store
-        .create_resumable(func_addr, Vec::new(), Some(40))
+        .create_resumable(func_addr, Vec::new(), Some(40), ())
         .unwrap()
         .as_wasm()
         .unwrap();
@@ -73,7 +73,7 @@ fn resumable() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
 
@@ -100,12 +100,12 @@ fn resumable() {
         .unwrap();
 
     let resumable_mult = store
-        .create_resumable(mult_global_0, vec![], Some(0))
+        .create_resumable(mult_global_0, vec![], Some(0), ())
         .unwrap()
         .as_wasm()
         .unwrap();
     let resumable_add = store
-        .create_resumable(add_global_1, vec![], Some(0))
+        .create_resumable(add_global_1, vec![], Some(0), ())
         .unwrap()
         .as_wasm()
         .unwrap();
@@ -181,7 +181,7 @@ fn resumable_internal_state() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).unwrap();
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
     let add_global_0 = store
@@ -195,7 +195,7 @@ fn resumable_internal_state() {
         .as_global()
         .unwrap();
     let resumable_add = store
-        .create_resumable(add_global_0, vec![], Some(4))
+        .create_resumable(add_global_0, vec![], Some(4), ())
         .unwrap()
         .as_wasm()
         .unwrap();
@@ -229,7 +229,7 @@ fn resumable_drop() {
     let module = decode_and_validate(&wasm_bytes, &mut ()).expect("validation failed");
     let mut store = Store::new(());
     let module = store
-        .module_instantiate(&module, Vec::new(), None)
+        .module_instantiate(&module, Vec::new(), None, ())
         .unwrap()
         .module_addr;
     let func_addr = store
@@ -238,13 +238,13 @@ fn resumable_drop() {
         .as_func()
         .unwrap();
     let resumable = store
-        .create_resumable(func_addr, Vec::new(), Some(40))
+        .create_resumable(func_addr, Vec::new(), Some(40), ())
         .unwrap()
         .as_wasm()
         .unwrap();
     {
         let resumable = store
-            .create_resumable(func_addr, Vec::new(), Some(40))
+            .create_resumable(func_addr, Vec::new(), Some(40), ())
             .unwrap()
             .as_wasm()
             .unwrap();
@@ -273,7 +273,7 @@ fn fueled_initialization() {
     let wasm_bytes = wat::parse_str(FUELED_INITIALIZATION_WAT).unwrap();
     let module = &decode_and_validate(&wasm_bytes, &mut ()).expect("validation falied");
     let mut store = Store::new(());
-    let module = store.module_instantiate(module, Vec::new(), Some(2));
+    let module = store.module_instantiate(module, Vec::new(), Some(2), ());
     assert!(module.is_ok());
 }
 
@@ -282,6 +282,6 @@ fn fueled_initialization_fail() {
     let wasm_bytes = wat::parse_str(FUELED_INITIALIZATION_WAT).unwrap();
     let module = &decode_and_validate(&wasm_bytes, &mut ()).expect("validation falied");
     let mut store = Store::new(());
-    let module = store.module_instantiate(module, Vec::new(), Some(0));
+    let module = store.module_instantiate(module, Vec::new(), Some(0), ());
     assert!(matches!(module, Err(RuntimeError::OutOfFuel)));
 }

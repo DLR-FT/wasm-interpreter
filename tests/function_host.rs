@@ -26,7 +26,7 @@ pub fn host_func_call_within_module() {
         info!("Host function says hello from wasm!");
     });
     let importing_mod = store
-        .module_instantiate(&module, vec![StoredExternVal::Func(hello)], None)
+        .module_instantiate(&module, vec![StoredExternVal::Func(hello)], None, ())
         .unwrap()
         .module_addr;
     let function_ref = store
@@ -70,7 +70,7 @@ pub fn host_func_call_as_start_func() {
     });
 
     let _module_addr = store
-        .module_instantiate(&module, vec![StoredExternVal::Func(hello)], None)
+        .module_instantiate(&module, vec![StoredExternVal::Func(hello)], None, ())
         .expect("instantiation to be successful");
 }
 
@@ -96,7 +96,7 @@ pub fn host_func_call_within_start_func() {
         info!("Host function says hello from wasm!");
     });
     let _module_addr = store
-        .module_instantiate(&module, vec![StoredExternVal::Func(hello)], None)
+        .module_instantiate(&module, vec![StoredExternVal::Func(hello)], None, ())
         .expect("instantiation to be successful");
 }
 
@@ -125,7 +125,12 @@ pub fn simple_multivariate_host_func_within_module() {
     let fancy_add_mult = registry.alloc_host_function_typed(&mut store, fancy_add_mult);
 
     let importing_mod = store
-        .module_instantiate(&module, vec![StoredExternVal::Func(fancy_add_mult)], None)
+        .module_instantiate(
+            &module,
+            vec![StoredExternVal::Func(fancy_add_mult)],
+            None,
+            (),
+        )
         .unwrap()
         .module_addr;
 
@@ -153,7 +158,12 @@ pub fn simple_multivariate_host_func_with_host_func_wrapper() {
     let mut registry = Registry::default();
     let wrapped_add_mult = registry.alloc_host_function_typed(&mut store, wrapped_add_mult);
     let importing_mod = store
-        .module_instantiate(&module, vec![StoredExternVal::Func(wrapped_add_mult)], None)
+        .module_instantiate(
+            &module,
+            vec![StoredExternVal::Func(wrapped_add_mult)],
+            None,
+            (),
+        )
         .unwrap()
         .module_addr;
 
@@ -250,6 +260,7 @@ pub fn weird_multi_typed_host_func() {
                 StoredExternVal::Func(weird_add),
             ],
             None,
+            (),
         )
         .unwrap()
         .module_addr;
@@ -300,7 +311,7 @@ pub fn host_func_runtime_error() {
         mult3,
     );
     let importing_mod = store
-        .module_instantiate(&module, vec![StoredExternVal::Func(mult3)], None)
+        .module_instantiate(&module, vec![StoredExternVal::Func(mult3)], None, ())
         .unwrap()
         .module_addr;
     let function_ref = store

@@ -8,10 +8,11 @@
 //!
 //! This module deals with dispatching, i.e. deciding which instruction handler to execute and when.
 //! Multiple dispatch mechanisms are available, each with their advantages and disadvantages. The
-//! dispatch mechanism to use can be configured via [`Config::DISPATCH_MECHANISM`].
+//! dispatch mechanism to use can be configured via [`ResumableConfig::DISPATCH_MECHANISM`].
 
 use crate::{
-    execution::instructions::InterpreterLoopOutcome, Config, RuntimeError, Store, WasmResumable,
+    execution::instructions::InterpreterLoopOutcome, Config, ResumableConfig, RuntimeError, Store,
+    WasmResumable,
 };
 
 pub(crate) mod loop_call;
@@ -78,11 +79,11 @@ pub enum DispatchMechanism {
 /// # Safety
 ///
 /// The given resumable must be valid in the given [`Store`] and the store itself must be valid.
-pub(crate) unsafe fn run<T: Config>(
-    resumable: &mut WasmResumable,
+pub(crate) unsafe fn run<T: Config, R: ResumableConfig>(
+    resumable: &mut WasmResumable<R>,
     store: &mut Store<T>,
 ) -> Result<InterpreterLoopOutcome, RuntimeError> {
-    match T::DISPATCH_MECHANISM {
+    match R::DISPATCH_MECHANISM {
         DispatchMechanism::LoopCall => {
             // SAFETY: The caller ensures that the resumable is valid in this store and that the
             // store is valid itself.
@@ -758,7 +759,7 @@ macro_rules! for_all_instructions {
             ),
             (
                 memory_grow,
-                $crate::execution::instructions::memory::memory_grow::<T>,
+                $crate::execution::instructions::memory::memory_grow::<T, R>,
                 $crate::core::structure::instructions::MEMORY_GROW,
                 false
             ),
@@ -1297,43 +1298,43 @@ macro_rules! for_all_instructions_fc {
             ),
             (
                 table_init_fn,
-                $crate::execution::instructions::table::table_init_fn::<T>,
+                $crate::execution::instructions::table::table_init_fn::<R>,
                 $crate::core::structure::instructions::fc_extensions::TABLE_INIT,
                 false
             ),
             (
                 table_copy,
-                $crate::execution::instructions::table::table_copy::<T>,
+                $crate::execution::instructions::table::table_copy::<R>,
                 $crate::core::structure::instructions::fc_extensions::TABLE_COPY,
                 false
             ),
             (
                 table_fill,
-                $crate::execution::instructions::table::table_fill::<T>,
+                $crate::execution::instructions::table::table_fill::<R>,
                 $crate::core::structure::instructions::fc_extensions::TABLE_FILL,
                 false
             ),
             (
                 table_grow,
-                $crate::execution::instructions::table::table_grow::<T>,
+                $crate::execution::instructions::table::table_grow::<T, R>,
                 $crate::core::structure::instructions::fc_extensions::TABLE_GROW,
                 false
             ),
             (
                 memory_init_fn,
-                $crate::execution::instructions::memory::memory_init_fn::<T>,
+                $crate::execution::instructions::memory::memory_init_fn::<R>,
                 $crate::core::structure::instructions::fc_extensions::MEMORY_INIT,
                 false
             ),
             (
                 memory_copy,
-                $crate::execution::instructions::memory::memory_copy::<T>,
+                $crate::execution::instructions::memory::memory_copy::<R>,
                 $crate::core::structure::instructions::fc_extensions::MEMORY_COPY,
                 false
             ),
             (
                 memory_fill,
-                $crate::execution::instructions::memory::memory_fill::<T>,
+                $crate::execution::instructions::memory::memory_fill::<R>,
                 $crate::core::structure::instructions::fc_extensions::MEMORY_FILL,
                 false
             )

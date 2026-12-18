@@ -1,6 +1,6 @@
 use alloc::{string::String, vec::Vec};
 
-use dlr_wasm_interpreter::{Config, Module, ModuleAddr, RuntimeError};
+use dlr_wasm_interpreter::{Config, Module, ModuleAddr, ResumableConfig, RuntimeError};
 
 use crate::{
     store::Store,
@@ -139,12 +139,13 @@ impl Linker {
 
     /// This is a safe variant of
     /// [`Linker::module_instantiate`](dlr_wasm_interpreter_linker::Linker::module_instantiate).
-    pub fn module_instantiate<'b, T: Config>(
+    pub fn module_instantiate<'b, T: Config, R: ResumableConfig>(
         &mut self,
         store: &mut Store<'b, T>,
         module: &Module<'b>,
         maybe_fuel: Option<u64>,
-    ) -> Option<Result<StoredInstantiationOutcome, RuntimeError>> {
+        resumable_config: R,
+    ) -> Option<Result<StoredInstantiationOutcome<R>, RuntimeError>> {
         // 1. get or insert `StoreId`
         let linker_store_id = *self.store_id.get_or_insert(store.id);
         if linker_store_id != store.id {
@@ -157,7 +158,7 @@ impl Linker {
         // with the same id that is cached in the current linker instance.
         let instantiation_outcome = match unsafe {
             self.inner
-                .module_instantiate(&mut store.inner, module, maybe_fuel)
+                .module_instantiate(&mut store.inner, module, maybe_fuel, resumable_config)
         } {
             Some(Ok(instantiation_outcome)) => instantiation_outcome,
             Some(Err(err)) => return Some(Err(err)),
