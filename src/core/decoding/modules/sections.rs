@@ -92,7 +92,13 @@ impl<'a, 'wasm> DecodeSection<'a, 'wasm> {
         self.ty
     }
 
-    pub fn decode_contents<F, T, E>(mut self, decode_contents: F) -> Result<T, E>
+    /// Decodes the sections contents with the given function.
+    ///
+    /// If a section was successfully decoded, the advanced [`WasmDecoder`] is also returned.
+    pub fn decode_contents<F, T, E>(
+        mut self,
+        decode_contents: F,
+    ) -> Result<(T, &'a mut WasmDecoder<'wasm>), E>
     where
         F: FnOnce(&mut WasmDecoder<'wasm>, usize) -> Result<T, E>,
         E: From<DecodingError>,
@@ -103,6 +109,6 @@ impl<'a, 'wasm> DecodeSection<'a, 'wasm> {
             return Err(DecodingError::SectionSizeMismatch.into());
         }
 
-        Ok(t)
+        Ok((t, self.decoder))
     }
 }
